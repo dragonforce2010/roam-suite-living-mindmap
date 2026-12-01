@@ -1,0 +1,24 @@
+{
+  "name": "Roam Suite: mindmap",
+  "version": "1.0.0",
+  "main": "extension.js",
+  "sourceCommit": "aedbce6d1a8834210758be2476356da704d371cd",
+  "dirty": false,
+  "sha256": "96e11aae59c3b664e6c63e9fb14bc1eade91c89e817701ea554b0c0c12e8ce7c",
+  "bytes": 86600,
+  "inputs": [
+    "packages/core/src/v2/model.ts",
+    "packages/core/src/v2/runtime.tsx",
+    "packages/core/src/v2/ui.tsx",
+    "packages/knowledge/src/table.ts",
+    "packages/mindmap/src/MindMap.tsx",
+    "packages/mindmap/src/export.ts",
+    "packages/mindmap/src/index.tsx",
+    "packages/mindmap/src/model.ts",
+    "packages/mindmap/src/print.tsx",
+    "roam-global:@blueprintjs/core",
+    "roam-global:react",
+    "roam-global:react-dom",
+    "roam-global:react/jsx-runtime"
+  ]
+}
