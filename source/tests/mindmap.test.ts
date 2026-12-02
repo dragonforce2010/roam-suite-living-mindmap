@@ -68,3 +68,108 @@ test('exports produce readable Markdown and valid OPML', () => {
 test('print turns task macros into glyphs that survive printing', () => {
   assert.equal(printable('{{[[TODO]]}} a {{[[DONE]]}} b {{TODO}}c'), '☐ a ☑ b ☐ c');
 });
+
+test('down layout stacks depth in rows and centres parents over their children', async () => {
+  const { layout } = await import('../packages/mindmap/src/model.ts');
+  const l = layout(tree, size, 'down');
+  const [root, research, design, interviews, review] = ['root00001', 'b00000001', 'b00000002', 'c00000002', 'c00000003'].map(u => l.nodes.get(u)!);
+  assert.ok(root.y < research.y && research.y < interviews.y, 'rows by depth');
+  assert.equal(research.y, design.y);
+  assert.ok(root.x + root.w / 2 > research.x && root.x + root.w / 2 < design.x + design.w, 'root centred over its branches');
+  assert.ok(research.x + research.w <= design.x, 'siblings do not overlap');
+  void interviews; void review;
+  assert.ok(l.nodes.size === 6 && l.width > 0 && l.height > 0);
+});
+
+test('each first-level branch gets its own colour index, inherited by descendants', async () => {
+  const { branchOf } = await import('../packages/mindmap/src/model.ts');
+  const b = branchOf(tree);
+  assert.equal(b.get('root00001'), -1);
+  assert.equal(b.get('b00000001'), 0); assert.equal(b.get('c00000002'), 0); assert.equal(b.get('c00000003'), 0);
+  assert.equal(b.get('b00000002'), 1); assert.equal(b.get('c00000001'), 1);
+});
+
+test('search finds nodes by readable text, case-insensitively, in outline order', async () => {
+  const { search } = await import('../packages/mindmap/src/model.ts');
+  const t = fromPull({ ':block/uid': 'r', ':block/string': 'Root', ':block/children': [{ ':block/uid': 'a', ':block/string': 'See [[Design Review]]', ':block/order': 0 }, { ':block/uid': 'b', ':block/string': 'design **system**', ':block/order': 1 }] });
+  assert.deepEqual(search(t, 'design'), ['a', 'b']);
+  assert.deepEqual(search(t, 'review'), ['a']);
+  assert.deepEqual(search(t, ''), []);
+});
+
+test('Alt+arrow reorder moves within siblings and stops at the ends', async () => {
+  const { reorderTarget } = await import('../packages/mindmap/src/model.ts');
+  assert.deepEqual(reorderTarget(tree, 'c00000003', -1), { parent: 'b00000001', order: 0 });
+  assert.deepEqual(reorderTarget(tree, 'c00000002', 1), { parent: 'b00000001', order: 2 });
+  assert.equal(reorderTarget(tree, 'c00000002', -1), null);
+  assert.equal(reorderTarget(tree, 'root00001', 1), null);
+});
+
+test('collapsed nodes follow Roam: closed blocks with children, never the root (seen in Roam: map and outline disagreed)', async () => {
+  const { collapsedFromPull } = await import('../packages/mindmap/src/model.ts');
+  const p = { ':block/uid': 'r', ':block/open': false, ':block/children': [
+    { ':block/uid': 'a', ':block/open': false, ':block/order': 0, ':block/children': [{ ':block/uid': 'a1', ':block/order': 0 }] },
+    { ':block/uid': 'b', ':block/open': false, ':block/order': 1 },
+  ] };
+  assert.deepEqual([...collapsedFromPull(p)], ['a']);
+});
+
+test('linked references become a two-level map: referencing pages, then their blocks', async () => {
+  const { refsTree } = await import('../packages/mindmap/src/model.ts');
+  const t = refsTree('Mia', [
+    { page: 'Launch', pageUid: 'p1', block: { ':block/uid': 'x1', ':block/string': 'Owner [[Mia]]', ':block/order': 3 } },
+    { page: 'Daily', pageUid: 'p2', block: { ':block/uid': 'x2', ':block/string': 'Call [[Mia]]', ':block/children': [{ ':block/uid': 'x3', ':block/string': 'agenda', ':block/order': 0 }] } },
+    { page: 'Launch', pageUid: 'p1', block: { ':block/uid': 'x4', ':block/string': 'Mia reviews', ':block/order': 1 } },
+  ]);
+  assert.equal(t.text, 'Mia');
+  assert.deepEqual(t.children.map(c => [c.uid, c.text, c.children.map(k => k.uid)]), [['page:p1', 'Launch', ['x1', 'x4']], ['page:p2', 'Daily', ['x2']]]);
+  assert.equal(t.children[1].children[0].children[0].uid, 'x3');
+});
+
+test('focus shows one branch with its path for the breadcrumb', async () => {
+  const { focusTree } = await import('../packages/mindmap/src/model.ts');
+  const f = focusTree(tree, 'b00000001');
+  assert.equal(f?.root.uid, 'b00000001');
+  assert.deepEqual(f?.path.map(n => n.uid), ['root00001', 'b00000001']);
+  assert.equal(focusTree(tree, 'nope'), null);
+});
+
+test('down layout lists leaf children in a column under their parent (seen in Roam: a wide page shrank to a strip)', async () => {
+  const { layout } = await import('../packages/mindmap/src/model.ts');
+  const l = layout(tree, size, 'down');
+  const [research, interviews, review] = ['b00000001', 'c00000002', 'c00000003'].map(u => l.nodes.get(u)!);
+  assert.equal(interviews.x, review.x, 'leaves share a column');
+  assert.ok(review.y > interviews.y && interviews.y > research.y);
+  assert.ok(l.nodes.get('c00000002')!.stacked);
+  assert.ok(l.width < 4 * 100 + 3 * 20, 'narrower than a flat row of leaves');
+});
+
+test('print text: inline attributes read as labels, not raw "::" (seen in Roam PDF)', async () => {
+  const { printText } = await import('../packages/mindmap/src/model.ts');
+  assert.equal(printText('{{[[TODO]]}} Ship #design scheduled:: [[December 2nd, 2026]]'), '☐ Ship #design **scheduled:** [[December 2nd, 2026]]');
+  assert.equal(printText('Owner:: [[Mia]]'), '**Owner:** [[Mia]]');
+  assert.equal(printText('see `a:: b` and https://x.io/a::b'), 'see `a:: b` and https://x.io/a::b');
+});
+
+test('Markdown document export keeps headings, nesting and readable links', async () => {
+  const { toMarkdownDoc } = await import('../packages/mindmap/src/model.ts');
+  const doc = toMarkdownDoc('Launch', [
+    { string: 'Research', heading: 1, children: [{ string: 'Interview [[Mia]] about **onboarding**', children: [] }] },
+    { string: '{{[[DONE]]}} Ship', children: [] },
+    { string: '| a | b |\n| --- | --- |\n| 1 | 2 |', children: [] },
+  ]);
+  assert.equal(doc, '# Launch\n\n## Research\n\n- Interview Mia about **onboarding**\n- [x] Ship\n-\n  | a | b |\n  | --- | --- |\n  | 1 | 2 |\n');
+});
+
+test('page count estimate uses paper height minus margins', async () => {
+  const { pagesFor } = await import('../packages/mindmap/src/model.ts');
+  assert.equal(pagesFor(0, 'A4', 18), 1);
+  assert.equal(pagesFor(1700, 'A4', 18), 2);
+  assert.equal(pagesFor(1700, 'Letter', 25), 2);
+});
+
+test('Markdown export drops component macros and continues soft line breaks under the bullet (seen in Roam export)', async () => {
+  const { toMarkdownDoc } = await import('../packages/mindmap/src/model.ts');
+  assert.equal(toMarkdownDoc('P', [{ string: 'Research {{mindmap}}', heading: 2, children: [] }, { string: '{{[[TODO]]}} Ship\nscheduled:: [[December 2nd, 2026]]', children: [] }]),
+    '# P\n\n### Research\n\n- [ ] Ship\n  scheduled:: December 2nd, 2026\n');
+});

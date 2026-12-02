@@ -1,67 +1,71 @@
 # Roam Suite: Living Mindmap & PDF
 
-**A mind map that lives inside your page and edits your real blocks — plus PDF export with real, searchable text. For [Roam Research](https://roamresearch.com).**
+**A mind map that lives inside your page and edits your real outline — plus PDF export with a live preview, binders and real, searchable text. For [Roam Research](https://roamresearch.com).**
 
 ![Living mind map](docs/media/hero.webp)
 
-**▶ Watch the 1:28 walkthrough on YouTube** (this extension starts at 0:29): [https://youtu.be/9U-l6uJ6n90?t=29](https://youtu.be/9U-l6uJ6n90?t=29)
+**▶ Watch the walkthrough** (this extension starts at 0:43): [https://youtu.be/okO9m1eRYTY?t=43](https://youtu.be/okO9m1eRYTY?t=43)
 
-[![Roam Suite 1.0 walkthrough](docs/media/video-thumbnail.webp)](https://youtu.be/9U-l6uJ6n90?t=29)
+[![Roam Suite 1.1 walkthrough](docs/media/video-thumbnail.webp)](https://youtu.be/okO9m1eRYTY?t=43)
 
 [简体中文说明](README.zh-CN.md)
 
-## Why
+## Why it is different
 
-- **In the page, not in a popup.** Add `{{mindmap}}` to any block and its children render as a mind map right there. Change the outline and the map follows instantly.
-- **Edit in the map.** Enter adds a sibling, Tab a child, F2 or double-click edits, Delete removes, drag a node onto another to move it. Every change is a normal block change: ⌘Z undoes it.
-- **Roam renders the nodes.** Math, links, tags and block references look exactly as in your notes.
-- **PDF with real text.** Export any page or block through the browser's print engine: selectable, searchable text, clickable links, tables, maths and page numbers. Nothing leaves your computer.
-- **Small.** About 86 KB — no bundled mind-map or PDF libraries.
-- **English and 简体中文**.
+| | Workbench mind map | Plexus Diagram | Export or Import Document | **Living Mindmap & PDF** |
+|---|---|---|---|---|
+| Where it lives | a bottom panel | a whiteboard block | a command | **inside your page, in place of `{{mindmap}}`** |
+| Edits your outline | read-only | cards you place by hand | – | **Tab, Enter, drag, Alt+↑↓, cut and paste — real blocks, ⌘Z** |
+| Stays in sync | press refresh | follows on request | – | **live, folds synced with the outline** |
+| Renders Roam | raw `[[ ]]`, `{{ }}`, LaTeX | yes | – | **maths, references, tasks, tables, images** |
+| PDF | – | – | sent to a server | **made on your computer, live preview, binders with contents** |
+
+- **A mind map inside your page.** Type `/Mind map` (or `{{mindmap}}`) in a block: its children become a live map right there. Edit text, add, move, fold and delete nodes; every change is a change to your outline, and Roam's undo works.
+- **Built for thinking, not just looking.** Branch colours, three layouts (to the right, both sides, top-down org chart), **F** to focus one branch with a breadcrumb, **/** to find a node, multi-select with Shift-click and drag a group, **⌘X / ⌘V** to move branches.
+- **Folding is shared.** Fold a node in the map and it folds in the outline too. *Show the map only* folds the outline under the map so nothing is shown twice.
+- **Beyond one block.** Open any page or block full screen, put Roam's own outline beside the map, or map a page's **linked references** (pages that mention it, then the blocks).
+- **PDF with real text.** Any page through the browser's print engine: selectable, searchable text, working links, tables, maths, task boxes, page numbers. A live preview shows the result as you change options. **Binders** put this page and the pages it links to — or a whole namespace — into one PDF with a cover and contents. Markdown and HTML export too. Nothing leaves your computer.
+- **Small and native.** About 140 KB, no bundled mind-map or PDF libraries; light and dark themes follow Roam; English and 简体中文.
 
 ## Install
 
 1. In Roam, open **Roam Depot** from the left sidebar.
 2. Search for **Roam Suite: Living Mindmap & PDF** and click **Install**.
+3. Type `/Mind map` in any block that has children.
 
 ## Using it
 
-### A mind map in your page
+### Edit in the map
 
-![Edit the outline in the map](docs/media/edit.gif)
+![Editing in the map](docs/media/edit.gif)
 
-1. In a block, type `/Mind map` (or write `{{mindmap}}`). Its child blocks become the map.
-2. Click a node, then use the keyboard:
+Click a node to select it (Roam stays out of edit mode). **Tab** adds a child, **Enter** a sibling, **F2** or a double-click edits, **Space** folds, **Delete** removes (with a preview when it has children), **⌥↑ / ⌥↓** reorders, **⇧Tab** moves up a level. Drag a node onto another to make it a child (hold **Alt** to drop it as the next sibling). **?** lists every shortcut.
 
-| Key | Action |
-| --- | --- |
-| Enter | New sibling below |
-| Tab | New child |
-| F2 / double-click | Edit text (Enter saves, Esc cancels) |
-| Space | Fold or unfold the branch (only in the map) |
-| Delete | Remove (branches are previewed first) |
-| Arrow keys | Move between nodes |
-| ⌘Z / Ctrl+Z | Undo |
+### Focus and find
 
-3. Drag a node onto another to make it a child; hold Alt to drop it as the next sibling. Drag the background to pan, ⌘-scroll to zoom.
+![Focus and find](docs/media/focus.gif)
 
-### Full screen and export
+Select a branch and press **F**: only that branch is shown, with a breadcrumb back. Press **/** and type to highlight matches; **Enter** jumps to the next.
 
-![Full screen, both sides, export](docs/media/full.gif)
+### Layouts
 
-Click ⤢ in the map, right-click a bullet → *Open as mind map*, or right-click a page title for the whole page. The toolbar switches between right-hand and two-sided layouts, expands or folds levels, and exports **Markdown**, **OPML** (MindNode, XMind…), **SVG** and **PNG**.
+![Layouts](docs/media/layouts.gif)
 
-### PDF export
+The layout menu switches between *To the right*, *Both sides* and *Top-down (org chart)*, and turns branch colours on or off. Export to Markdown, OPML, SVG or PNG from **Export**.
 
-![PDF options](docs/media/pdf.gif)
+<img src="docs/media/layouts.webp" alt="Both-sides layout in full screen" width="720">
 
-Right-click a page title or bullet → **Export PDF…**, choose paper, margins, font size, bullets, page numbers, linked references, collapsed blocks and attribute lines, then **Print / Save as PDF** and pick *Save as PDF* in the print dialog.
+### PDF, binders and other formats
+
+![PDF export](docs/media/pdf.gif)
+
+Right-click a page title or bullet → **Export PDF…**. Pick paper, orientation, margins, font size, bullets, page numbers, linked references, collapsed blocks and attribute lines while the preview updates. Choose **With linked pages** or **Whole namespace** for a binder with a cover and contents. **Print / Save as PDF** opens the print dialog; **Other formats** saves Markdown or HTML.
 
 <img src="docs/media/pdf-page.webp" alt="A page of the exported PDF" width="420">
 
 ## What it writes
 
-Only the edits you make in the map (and `{{mindmap}}` when you insert it). Fold state and layout per map are kept in the extension's settings, not in your blocks.
+Only what you do in the map: creating, editing, moving, folding and deleting the blocks you act on (deleting a branch is previewed and logged). The PDF and other exports read your page and write nothing.
 
 ## Credits
 

@@ -1,3 +1,15 @@
+# 1.1.0
+
+- Branch colours, depth typography, a toolbar that appears on hover (only Export and full screen stay pinned).
+- Layouts: to the right, both sides, top-down org chart with leaf columns.
+- Focus a branch (F) with a breadcrumb; find in the map (/); Alt+↑/↓ reorder; Shift+Tab outdent; Shift-click multi-select and group drag; ⌘X/⌘V to move branches; ? shortcut sheet.
+- Folding writes Roam's open state, so the map and the outline agree; "Show the map only".
+- Linked references as a mind map; Roam's outline beside the map in full view.
+- Markdown tables and images render inside nodes.
+- PDF: live preview with a page estimate; binders (this page with the pages it links to, or a whole namespace) with a cover and contents; Markdown and HTML export.
+- PDF typesetting: block references stay inline, inline attributes print as labels, headings and tables print without bullets, tags muted.
+- Fixes (seen in Roam): a blue frame around every map (class clash); the linked-references map could crash Roam; extensions now catch their own errors so Roam is never taken down.
+
 # 1.0.0
 
 First release.

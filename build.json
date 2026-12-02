@@ -1,11 +1,11 @@
 {
   "name": "Roam Suite: mindmap",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "main": "extension.js",
-  "sourceCommit": "aedbce6d1a8834210758be2476356da704d371cd",
+  "sourceCommit": "9ab2c9801642bc2314d311ec1ed100d39715e7e7",
   "dirty": false,
-  "sha256": "96e11aae59c3b664e6c63e9fb14bc1eade91c89e817701ea554b0c0c12e8ce7c",
-  "bytes": 86600,
+  "sha256": "06a5f4351fdc02927085fe45c08324ae88097589dbc9f669ed485e5023ab2a1b",
+  "bytes": 140960,
   "inputs": [
     "packages/core/src/v2/model.ts",
     "packages/core/src/v2/runtime.tsx",

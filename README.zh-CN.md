@@ -1,73 +1,77 @@
-# Roam Suite: Living Mindmap & PDF（活的脑图与 PDF）
+# Roam Suite：活的脑图与 PDF
 
-**住在页面里、直接编辑真实块的脑图，以及文字可搜索的 PDF 导出。适用于 [Roam Research](https://roamresearch.com)。**
+**住在页面里、直接编辑真实大纲的脑图；再加上带实时预览、可合订、文字可搜索的 PDF 导出。适用于 [Roam Research](https://roamresearch.com)。**
 
 ![活的脑图](docs/media/hero.webp)
 
-**▶ 在 YouTube 观看 1 分 28 秒演示视频**（本扩展从 0:29 开始）：[https://youtu.be/9U-l6uJ6n90?t=29](https://youtu.be/9U-l6uJ6n90?t=29)
+**▶ 观看演示视频**（本扩展从 0:43 开始）：[https://youtu.be/okO9m1eRYTY?t=43](https://youtu.be/okO9m1eRYTY?t=43)
 
-[![Roam Suite 1.0 演示视频](docs/media/video-thumbnail.webp)](https://youtu.be/9U-l6uJ6n90?t=29)
+[![Roam Suite 1.1 演示](docs/media/video-thumbnail.webp)](https://youtu.be/okO9m1eRYTY?t=43)
 
 [English](README.md)
 
-## 亮点
+## 和同类插件比
 
-- **在页面里，而不是弹窗。** 给任意块加上 `{{mindmap}}`，它的子块就在原地显示为脑图；改大纲，脑图立刻跟着变。
-- **在图上直接编辑。** Enter 新增同级、Tab 新增子级、F2 或双击编辑、Delete 删除，把节点拖到另一个节点上即可改层级。每次改动都是普通的块改动，⌘Z 可撤销。
-- **节点由 Roam 渲染。** 公式、链接、标签、块引用和笔记里看到的一模一样。
-- **真文本 PDF。** 任意页面或块通过浏览器打印引擎导出：文字可选中、可搜索，链接可点，支持表格、公式和页码；全程本地完成。
-- **小巧。** 约 86 KB，不打包任何脑图或 PDF 库。
-- **中英文界面。**
+| | Workbench 脑图 | Plexus Diagram | Export or Import Document | **活的脑图与 PDF** |
+|---|---|---|---|---|
+| 在哪里 | 底部面板 | 白板块 | 一个命令 | **就在页面里，替换 `{{mindmap}}`** |
+| 能否编辑大纲 | 只读 | 卡片要手动摆放 | 无 | **Tab、Enter、拖拽、Alt+↑↓、剪切粘贴，改的是真实块，⌘Z 可撤销** |
+| 是否同步 | 要手动刷新 | 按需跟随 | 无 | **实时同步，折叠与大纲一致** |
+| Roam 内容渲染 | 原样显示 `[[ ]]`、`{{ }}`、LaTeX | 支持 | 无 | **公式、引用、任务框、表格、图片** |
+| PDF | 无 | 无 | 上传到服务器转换 | **本地生成、实时预览、可合订并带目录** |
+
+- **页面里的脑图。** 在块里输入 `/Mind map`（或 `{{mindmap}}`），它的子块就在原地变成实时脑图。改文字、增删、移动、折叠节点，都是在改你的大纲，Roam 的撤销照常可用。
+- **为思考而做，不只是看。** 分支配色；三种布局（向右、两侧、向下的组织结构图）；**F** 聚焦一个分支并显示路径；**/** 查找节点；Shift+点击多选后整组拖动；**⌘X / ⌘V** 移动分支。
+- **折叠是共享的。** 在脑图里折叠，大纲里也折叠。“只显示脑图”会收起下方的大纲，同样的内容不显示两遍。
+- **不止一个块。** 任意页面或块都能全屏打开；可以把 Roam 自己的大纲放在脑图旁边；还能把一个页面的**被引用**画成脑图（先是引用它的页面，再是具体的块）。
+- **文字真实的 PDF。** 用浏览器的打印引擎导出：文字可选可搜，链接可点，表格、公式、任务框、页码都正确。改选项时实时预览。**合订**能把本页和它链接的页面（或整个命名空间）合成一份带封面和目录的 PDF。也能导出 Markdown 和 HTML。全程本地完成。
+- **小巧、原生。** 约 140 KB，不打包脑图或 PDF 库；亮色暗色跟随 Roam；中英双语。
 
 ## 安装
 
 1. 在 Roam 左侧栏打开 **Roam Depot**。
 2. 搜索 **Roam Suite: Living Mindmap & PDF**，点击 **Install**。
+3. 在任何有子块的块里输入 `/Mind map`。
 
 ## 使用
 
-### 页面里的脑图
+### 在脑图里编辑
 
-![在图上编辑大纲](docs/media/edit.gif)
+![在脑图里编辑](docs/media/edit.gif)
 
-1. 在某个块里输入 `/Mind map`（或直接写 `{{mindmap}}`），它的子块就成为脑图。
-2. 点选节点后用键盘操作：
+单击选中节点（Roam 不会进入编辑状态）。**Tab** 新增子节点，**Enter** 新增同级，**F2** 或双击编辑，**空格** 折叠，**Delete** 删除（带子节点时先预览），**⌥↑ / ⌥↓** 调整顺序，**⇧Tab** 提升一级。把节点拖到另一个节点上就成为它的子节点（按住 **Alt** 则放在它后面）。按 **?** 查看全部快捷键。
 
-| 按键 | 作用 |
-| --- | --- |
-| Enter | 在下方新增同级 |
-| Tab | 新增子级 |
-| F2 / 双击 | 编辑文字（Enter 保存，Esc 取消） |
-| 空格 | 折叠/展开分支（只影响脑图） |
-| Delete | 删除（有子节点的分支会先预览） |
-| 方向键 | 在节点间移动 |
-| ⌘Z / Ctrl+Z | 撤销 |
+### 聚焦与查找
 
-3. 把节点拖到另一个节点上即成为其子级；按住 Alt 则放在它后面作为同级。拖动空白处平移，⌘+滚轮缩放。
+![聚焦与查找](docs/media/focus.gif)
 
-### 全屏与导出
+选中一个分支按 **F**，只显示这一支，左上角有返回路径。按 **/** 输入文字，匹配的节点会高亮，**Enter** 跳到下一个。
 
-![全屏、两侧布局、导出](docs/media/full.gif)
+### 布局
 
-点击脑图里的 ⤢、右键圆点 → *作为脑图打开*，或右键页面标题打开整页。工具栏可切换向右/两侧布局、展开或折叠层级，并导出 **Markdown**、**OPML**（MindNode、XMind 等）、**SVG** 和 **PNG**。
+![布局](docs/media/layouts.gif)
 
-### PDF 导出
+布局菜单可切换“向右”“两侧”“向下（组织结构图）”，并开关分支配色。**导出** 可存为 Markdown、OPML、SVG 或 PNG。
 
-![PDF 选项](docs/media/pdf.gif)
+<img src="docs/media/layouts.webp" alt="全屏的两侧布局" width="720">
 
-右键页面标题或圆点 → **导出 PDF…**，选择纸张、页边距、字号、圆点、页码、被引用块、折叠块和属性行，点击**打印 / 另存为 PDF**，在打印窗口中选择“另存为 PDF”。
+### PDF、合订与其他格式
+
+![PDF 导出](docs/media/pdf.gif)
+
+右键页面标题或圆点 → **导出 PDF…**。选择纸张、方向、页边距、字号、圆点、页码、被引用、折叠块、属性行，右侧预览实时更新。选“连同链接的页面”或“整个命名空间”即可合订，自动加封面和目录。**打印 / 另存为 PDF** 会打开系统打印窗口；**其他格式** 可存为 Markdown 或 HTML。
 
 <img src="docs/media/pdf-page.webp" alt="导出的 PDF 页面" width="420">
 
-## 写入了什么
+## 它会写入什么
 
-只有你在脑图里做的编辑（以及插入的 `{{mindmap}}`）。每张脑图的折叠状态和布局保存在扩展自己的设置里，不写进块。
+只写你在脑图里做的操作：对相应块的新建、编辑、移动、折叠和删除（删除分支会先预览并记录）。PDF 和其他导出只读取页面，不写入任何内容。
 
 ## 致谢
 
-原创实现。大纲驱动脑图的想法来自 [logseq-plugin-mark-map](https://github.com/vipzhicheng/logseq-plugin-mark-map)，PDF 选项参考 [logseq-pdf-export](https://github.com/sawhney17/logseq-pdf-export)。
+原创实现。用大纲驱动脑图的思路来自 [logseq-plugin-mark-map](https://github.com/vipzhicheng/logseq-plugin-mark-map)；PDF 选项参考了 [logseq-pdf-export](https://github.com/sawhney17/logseq-pdf-export)。
 
-**Roam Suite** 系列：[Graph Doctor](https://github.com/dragonforce2010/roam-suite-graph-doctor) · [Living Mindmap & PDF](https://github.com/dragonforce2010/roam-suite-living-mindmap) · [Listening Notes](https://github.com/dragonforce2010/roam-suite-listening-notes)
+**Roam Suite** 系列：[图谱医生](https://github.com/dragonforce2010/roam-suite-graph-doctor) · [活的脑图与 PDF](https://github.com/dragonforce2010/roam-suite-living-mindmap) · [听写笔记](https://github.com/dragonforce2010/roam-suite-listening-notes)
 
 ## 从源码构建
 

@@ -2,9 +2,9 @@
 
 export interface MapNode { uid: string; text: string; children: MapNode[] }
 export interface Size { w: number; h: number }
-export interface Placed { uid: string; x: number; y: number; w: number; h: number; depth: number; side: 1 | -1; parent: string | null }
-export interface Layout { nodes: Map<string, Placed>; width: number; height: number; links: { from: string; to: string }[] }
-export type Direction = 'right' | 'balanced';
+export interface Placed { uid: string; x: number; y: number; w: number; h: number; depth: number; side: 1 | -1; parent: string | null; stacked?: boolean }
+export interface Layout { nodes: Map<string, Placed>; width: number; height: number; links: { from: string; to: string }[]; vertical?: boolean }
+export type Direction = 'right' | 'balanced' | 'down';
 
 /** Roam pull (`:block/children ...`, `:block/order`) → ordered tree. */
 export function fromPull(pull: any, rootText?: string): MapNode {
@@ -32,6 +32,7 @@ export const GAP_X = 48, GAP_Y = 12;
  * subtree height. `balanced` splits the root's children to both sides by height.
  */
 export function layout(root: MapNode, size: (uid: string) => Size, direction: Direction = 'right'): Layout {
+  if (direction === 'down') return layoutDown(root, size);
   const nodes = new Map<string, Placed>();
   const links: { from: string; to: string }[] = [];
   const colWidth = new Map<string, number>();
@@ -143,3 +144,134 @@ export function plain(text: string): string {
 
 /** Task macros as glyphs for print (checkbox inputs print blank). */
 export const printable = (s: string) => s.replace(/\{\{\s*(?:\[\[)?(TODO|DONE)(?:\]\])?\s*\}\}\s*/g, (_, m) => (m === 'DONE' ? '☑ ' : '☐ '));
+
+export const GAP_DOWN_X = 20, GAP_DOWN_Y = 40;
+
+/**
+ * Top-down tree (org chart): rows by depth, each parent centred over its children. A parent whose
+ * children are all leaves lists them in a column beneath it, so wide outlines stay readable
+ * (seen in Roam: a 25-leaf page fitted to an unreadable strip).
+ */
+function layoutDown(root: MapNode, size: (uid: string) => Size): Layout {
+  const nodes = new Map<string, Placed>();
+  const links: { from: string; to: string }[] = [];
+  const stacked = (n: MapNode) => n.children.length > 0 && n.children.every(c => !c.children.length) && n !== root;
+  const box = new Map<string, { w: number; h: number }>();
+  const measure = (n: MapNode): { w: number; h: number } => {
+    const s = size(n.uid);
+    let w = s.w, h = s.h;
+    if (stacked(n)) { const kids = n.children.map(c => size(c.uid)); w = Math.max(s.w, 18 + Math.max(...kids.map(k => k.w))); h = s.h + kids.reduce((t, k) => t + k.h + 10, 0) + 8; }
+    else if (n.children.length) { const kids = n.children.map(measure); w = Math.max(s.w, kids.reduce((t, k, i) => t + k.w + (i ? GAP_DOWN_X : 0), 0)); h = s.h + GAP_DOWN_Y + Math.max(...kids.map(k => k.h)); }
+    const b = { w, h }; box.set(n.uid, b); return b;
+  };
+  measure(root);
+  const place = (n: MapNode, left: number, top: number, depth: number, parent: string | null): Placed => {
+    const s = size(n.uid), b = box.get(n.uid)!;
+    if (stacked(n)) {
+      const p: Placed = { uid: n.uid, x: left + (b.w - s.w) / 2, y: top, w: s.w, h: s.h, depth, side: 1, parent };
+      nodes.set(n.uid, p); if (parent) links.push({ from: parent, to: n.uid });
+      let y = top + s.h + 10; const x = p.x + 18;
+      for (const c of n.children) { const cs = size(c.uid); nodes.set(c.uid, { uid: c.uid, x, y, w: cs.w, h: cs.h, depth: depth + 1, side: 1, parent: n.uid, stacked: true }); links.push({ from: n.uid, to: c.uid }); y += cs.h + 10; }
+      return p;
+    }
+    const kidsW = n.children.reduce((t, c, i) => t + box.get(c.uid)!.w + (i ? GAP_DOWN_X : 0), 0);
+    let x = left + (b.w - kidsW) / 2;
+    const placed: Placed[] = [];
+    for (const c of n.children) { placed.push(place(c, x, top + s.h + GAP_DOWN_Y, depth + 1, n.uid)); x += box.get(c.uid)!.w + GAP_DOWN_X; }
+    const centre = placed.length ? (placed[0].x + placed[placed.length - 1].x + placed[placed.length - 1].w) / 2 : left + b.w / 2;
+    const p: Placed = { uid: n.uid, x: centre - s.w / 2, y: top, w: s.w, h: s.h, depth, side: 1, parent };
+    nodes.set(n.uid, p); if (parent) links.push({ from: parent, to: n.uid });
+    return p;
+  };
+  place(root, 0, 0, 0, null);
+  let minX = Infinity, maxX = -Infinity, maxY = 0;
+  for (const p of nodes.values()) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x + p.w); maxY = Math.max(maxY, p.y + p.h); }
+  for (const p of nodes.values()) p.x -= minX;
+  return { nodes, links, width: maxX - minX, height: maxY, vertical: true };
+}
+
+/** Branch colour index: each first-level child and its subtree share one; the root is -1. */
+export function branchOf(root: MapNode): Map<string, number> {
+  const out = new Map<string, number>([[root.uid, -1]]);
+  const walk = (n: MapNode, b: number) => { out.set(n.uid, b); n.children.forEach(c => walk(c, b)); };
+  root.children.forEach((c, i) => walk(c, i));
+  return out;
+}
+
+/** Nodes whose readable text contains `query` (case-insensitive), in outline order; never the root. */
+export function search(root: MapNode, query: string): string[] {
+  const q = query.trim().toLowerCase(); if (!q) return [];
+  const out: string[] = [];
+  const walk = (n: MapNode) => n.children.forEach(c => { if (plain(c.text).toLowerCase().includes(q) || c.text.toLowerCase().includes(q)) out.push(c.uid); walk(c); });
+  walk(root);
+  return out;
+}
+
+/** Roam move target for Alt+↑/↓ among siblings (Roam counts the order before removal). */
+export function reorderTarget(root: MapNode, uid: string, dir: -1 | 1): { parent: string; order: number } | null {
+  const { parent, byUid } = index(root);
+  const par = parent.get(uid); if (!par) return null;
+  const sibs = byUid.get(par)!.children; const i = sibs.findIndex(c => c.uid === uid);
+  const j = i + dir; if (j < 0 || j >= sibs.length) return null;
+  return { parent: par, order: dir === 1 ? i + 2 : j };
+}
+
+/** Collapsed nodes come from Roam's own open state, so the map and the outline agree. */
+export function collapsedFromPull(pull: any): Set<string> {
+  const out = new Set<string>();
+  const walk = (b: any) => (b[':block/children'] ?? []).forEach((c: any) => { if (c[':block/open'] === false && (c[':block/children'] ?? []).length) out.add(c[':block/uid']); walk(c); });
+  walk(pull ?? {});
+  return out;
+}
+
+/** Linked references as a map: the page, the pages that mention it, then the referencing blocks. */
+export function refsTree(title: string, rows: readonly { page: string; pageUid: string; block: any }[]): MapNode {
+  const pages = new Map<string, MapNode>();
+  for (const r of rows) {
+    const key = `page:${r.pageUid}`;
+    if (!pages.has(key)) pages.set(key, { uid: key, text: r.page, children: [] });
+    pages.get(key)!.children.push(fromPull(r.block));
+  }
+  return { uid: `refs:${title}`, text: title, children: [...pages.values()] };
+}
+
+/** One branch on its own, with the path from the root for a breadcrumb. */
+export function focusTree(root: MapNode, uid: string): { root: MapNode; path: MapNode[] } | null {
+  const { parent, byUid } = index(root);
+  const node = byUid.get(uid); if (!node) return null;
+  const path: MapNode[] = [];
+  for (let u: string | null | undefined = uid; u; u = parent.get(u)) path.unshift(byUid.get(u)!);
+  return { root: node, path };
+}
+
+/** Print text: task glyphs, and inline `name:: value` attributes as bold labels (outside code and URLs). */
+export function printText(s: string): string {
+  return printable(s).split(/(`[^`\n]*`)/g).map((part, i) => (i % 2 ? part : part.replace(/(^|\s)([^\s:`[\]]+)::(?=\s|$)/g, '$1**$2:**'))).join('');
+}
+
+export interface DocNode { string: string; heading?: number; children: DocNode[] }
+const mdInline = (s: string) => s
+  .replace(/\{\{\s*(?:\[\[)?DONE(?:\]\])?\s*\}\}\s*/g, '[x] ').replace(/\{\{\s*(?:\[\[)?TODO(?:\]\])?\s*\}\}\s*/g, '[ ] ')
+  .replace(/\[([^\]\n]+)\]\(\[\[[^\]]+\]\]\)/g, '$1').replace(/#\[\[([^\]]+)\]\]/g, '#$1').replace(/\[\[([^\]]+)\]\]/g, '$1')
+  .replace(/\^\^([^^]+)\^\^/g, '==$1==').replace(/\s*\{\{(?!\s*\[\[(?:TODO|DONE))[^}]*\}\}/g, '').trimEnd();
+
+/** A page as a portable Markdown document: heading blocks become headings, the rest a nested list. */
+export function toMarkdownDoc(title: string, nodes: readonly DocNode[]): string {
+  const out: string[] = [`# ${title}`, ''];
+  const item = (n: DocNode, depth: number) => {
+    const pad = '  '.repeat(depth), text = mdInline(n.string);
+    const lines = text.split('\n');
+    if (lines.length > 1 && /^\s*\|/.test(lines[0])) out.push(`${pad}-`, ...lines.map(l => `${pad}  ${l}`));
+    else out.push(`${pad}- ${lines[0]}`, ...lines.slice(1).map(l => `${pad}  ${l}`));
+    n.children.forEach(c => item(c, depth + 1));
+  };
+  for (const n of nodes) {
+    if (n.heading) { if (out[out.length - 1] !== '') out.push(''); out.push(`${'#'.repeat(Math.min(6, n.heading + 1))} ${mdInline(n.string)}`, ''); n.children.forEach(c => item(c, 0)); }
+    else item(n, 0);
+  }
+  return out.join('\n').replace(/\n+$/, '') + '\n';
+}
+
+const PAPER_MM = { A4: 297, Letter: 279.4 } as const;
+/** Rough page count for the preview: content height against the printable height (96 dpi). */
+export const pagesFor = (heightPx: number, paper: keyof typeof PAPER_MM, marginMm: number) => Math.max(1, Math.ceil(heightPx / (((PAPER_MM[paper] - 2 * marginMm) * 96) / 25.4)));
