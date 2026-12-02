@@ -4,9 +4,9 @@
 
 ![Living mind map](docs/media/hero.webp)
 
-**▶ Watch the walkthrough** (this extension starts at 0:43): [https://youtu.be/okO9m1eRYTY?t=43](https://youtu.be/okO9m1eRYTY?t=43)
+**▶ Watch the walkthrough** (this extension starts at 0:43): [https://youtu.be/vDhtrSnn0U4?t=43](https://youtu.be/vDhtrSnn0U4?t=43)
 
-[![Roam Suite 1.1 walkthrough](docs/media/video-thumbnail.webp)](https://youtu.be/okO9m1eRYTY?t=43)
+[![Roam Suite 1.1 walkthrough](docs/media/video-thumbnail.webp)](https://youtu.be/vDhtrSnn0U4?t=43)
 
 [简体中文说明](README.zh-CN.md)
 

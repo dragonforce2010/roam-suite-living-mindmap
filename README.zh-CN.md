@@ -4,9 +4,9 @@
 
 ![活的脑图](docs/media/hero.webp)
 
-**▶ 观看演示视频**（本扩展从 0:43 开始）：[https://youtu.be/okO9m1eRYTY?t=43](https://youtu.be/okO9m1eRYTY?t=43)
+**▶ 观看演示视频**（本扩展从 0:43 开始）：[https://youtu.be/vDhtrSnn0U4?t=43](https://youtu.be/vDhtrSnn0U4?t=43)
 
-[![Roam Suite 1.1 演示](docs/media/video-thumbnail.webp)](https://youtu.be/okO9m1eRYTY?t=43)
+[![Roam Suite 1.1 演示](docs/media/video-thumbnail.webp)](https://youtu.be/vDhtrSnn0U4?t=43)
 
 [English](README.md)
 
