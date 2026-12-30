@@ -65,7 +65,7 @@ Right-click a page title or bullet → **Export PDF…**. Pick paper, orientatio
 
 ## What it writes
 
-Only what you do in the map: creating, editing, moving, folding and deleting the blocks you act on (deleting a branch is previewed and logged). The PDF and other exports read your page and write nothing.
+Only what you do in the map: creating, editing, moving, folding and deleting the blocks you act on (deleting a branch is previewed, and you can undo it from the message or with ⌘Z / Ctrl+Z). The PDF and other exports read your page and write nothing.
 
 ## Credits
 

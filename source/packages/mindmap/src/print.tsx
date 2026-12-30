@@ -4,8 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Classes, HTMLSelect, Icon, Menu, MenuItem, NumericInput, Popover, Position, Switch } from '@blueprintjs/core';
 import type { Ctx } from '../../core/src/v2/runtime.tsx';
 import { Dialog } from '../../core/src/v2/ui.tsx';
-import { parseMarkdownTable } from '../../knowledge/src/table.ts';
-import { pagesFor, printText, toMarkdownDoc } from './model.ts';
+import { pagesFor, printText, tableIn, toMarkdownDoc } from './model.ts';
 import type { DocNode } from './model.ts';
 import { downloadText } from './export.ts';
 
@@ -68,18 +67,20 @@ body{margin:0;font-family:${sans}}
 const paperPx = (o: PrintOptions) => { const mm = o.paper === 'A4' ? (o.landscape ? 297 : 210) : (o.landscape ? 279.4 : 215.9); return Math.round(mm * 96 / 25.4); };
 const previewCss = (o: PrintOptions) => `@media screen{html{background:#e8ebef!important}body{padding:20px 0!important}.rmm-print{width:${paperPx(o)}px;margin:0 auto;background:#fff;padding:${Math.round(o.margin * 96 / 25.4)}px;box-sizing:border-box;box-shadow:0 1px 3px rgba(17,20,24,.12),0 8px 24px rgba(17,20,24,.08)}.rmm-print section+section,.rmm-print .rmm-toc{margin-top:${Math.round(o.margin * 96 / 25.4) * 2}px;padding-top:${Math.round(o.margin * 96 / 25.4)}px;border-top:2px dashed #d3d8de}.rmm-print .rmm-cover{padding-top:120px;min-height:400px}}`;
 
+type Render = (el: HTMLElement, string: string) => void;
+
 /** Task macros print as glyphs, inline attributes as labels; Markdown tables print as tables. */
-function renderBlock(ctx: Ctx, el: HTMLElement, raw: string) {
-  const table = parseMarkdownTable(raw);
-  if (!table) { ctx.api.ui.components.renderString({ el, string: printText(raw) }); return; }
-  if (table.before.trim()) { const d = document.createElement('div'); ctx.api.ui.components.renderString({ el: d, string: printText(table.before) }); el.append(d); }
+function renderBlock(render: Render, el: HTMLElement, raw: string) {
+  const table = tableIn(raw);
+  if (!table) { render(el, printText(raw)); return; }
+  if (table.before.trim()) { const d = document.createElement('div'); render(d, printText(table.before)); el.append(d); }
   const t = document.createElement('table'); t.className = 'rmm-table';
-  table.cells.forEach((row, r) => { const tr = document.createElement('tr'); row.forEach((cell, c) => { const td = document.createElement(r ? 'td' : 'th'); td.style.textAlign = table.align[c] || 'left'; ctx.api.ui.components.renderString({ el: td, string: printText(cell) }); tr.append(td); }); t.append(tr); });
+  table.cells.forEach((row, r) => { const tr = document.createElement('tr'); row.forEach((cell, c) => { const td = document.createElement(r ? 'td' : 'th'); td.style.textAlign = table.align[c] || 'left'; render(td, printText(cell)); tr.append(td); }); t.append(tr); });
   el.append(t);
-  if (table.after.trim()) { const d = document.createElement('div'); ctx.api.ui.components.renderString({ el: d, string: printText(table.after) }); el.append(d); }
+  if (table.after.trim()) { const d = document.createElement('div'); render(d, printText(table.after)); el.append(d); }
 }
 
-async function renderSection(ctx: Ctx, host: HTMLElement, uid: string, o: PrintOptions) {
+async function renderSection(ctx: Ctx, render: Render, host: HTMLElement, uid: string, o: PrintOptions) {
   const pull = ctx.api.pull(PULL, [':block/uid', uid]);
   if (!pull) return;
   const root = toTree(pull);
@@ -92,9 +93,9 @@ async function renderSection(ctx: Ctx, host: HTMLElement, uid: string, o: PrintO
     for (const n of nodes) {
       if (o.hideAttributes && attributeOnly(n.string)) continue;
       const li = document.createElement('li');
-      li.className = [n.heading ? `h${n.heading}` : '', parseMarkdownTable(n.string) ? 'is-table' : ''].filter(Boolean).join(' ');
+      li.className = [n.heading ? `h${n.heading}` : '', tableIn(n.string) ? 'is-table' : ''].filter(Boolean).join(' ');
       const b = document.createElement('div'); b.className = 'rmm-b';
-      renderBlock(ctx, b, n.string);
+      renderBlock(render, b, n.string);
       li.append(b);
       if (n.children.length && (!o.respectCollapsed || n.open)) li.append(list(n.children));
       ul.append(li);
@@ -112,7 +113,7 @@ async function renderSection(ctx: Ctx, host: HTMLElement, uid: string, o: PrintO
       for (const [t, items] of byPage) {
         const p = document.createElement('div'); p.className = 'rmm-ref-page'; p.textContent = t; sec.append(p);
         const ul = document.createElement('ul');
-        for (const [, s] of items) { const li = document.createElement('li'); const b = document.createElement('div'); renderBlock(ctx, b, s); li.append(b); ul.append(li); }
+        for (const [, s] of items) { const li = document.createElement('li'); const b = document.createElement('div'); renderBlock(render, b, s); li.append(b); ul.append(li); }
         sec.append(ul);
       }
       section.append(sec);
@@ -142,15 +143,21 @@ export async function buildPrintHtml(ctx: Ctx, uid: string | string[], o: PrintO
   const host = document.createElement('div'); host.className = 'rmm-print';
   host.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;visibility:hidden';
   document.body.append(host);
+  // Roam mounts a component for every rendered string; each build takes its own down again.
+  const rendered: HTMLElement[] = [];
+  const render: Render = (el, string) => { ctx.api.ui.components.renderString({ el, string }); rendered.push(el); };
   try {
     if (uids.length > 1 && o.cover) {
       host.insertAdjacentHTML('beforeend', `<div class="rmm-cover"><h1>${esc(title)}</h1><p>${esc(ctx.t(`${uids.length} 个页面`, `${uids.length} pages`))} · ${new Date().toLocaleDateString()}</p></div><div class="rmm-toc"><h2>${esc(ctx.t('目录', 'Contents'))}</h2><ol>${uids.map(u => `<li><a href="#p-${u}">${esc(titleOf(ctx, u))}</a></li>`).join('')}</ol></div>`);
     }
-    for (const u of uids) await renderSection(ctx, host, u, o);
+    for (const u of uids) await renderSection(ctx, render, host, u, o);
     await settled(host);
     const styles = [...document.querySelectorAll('style, link[rel="stylesheet"]')].map(n => n.outerHTML).join('\n');
     return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><base href="${location.origin}/">${styles}<style>${printCss(o)}</style>${extra ? `<style>${extra}</style>` : ''}</head><body><div class="rmm-print">${host.innerHTML}</div></body></html>`;
-  } finally { host.remove(); }
+  } finally {
+    for (const el of rendered) { try { ctx.api.ui.components.unmountNode({ el }); } catch { /* already gone */ } }
+    host.remove();
+  }
 }
 
 export async function printToPdf(ctx: Ctx, uid: string | string[], o: PrintOptions) {

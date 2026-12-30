@@ -3,8 +3,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Button, Classes, Icon, Menu, MenuDivider, MenuItem, Popover, Position, Tooltip } from '@blueprintjs/core';
 import type { Ctx } from '../../core/src/v2/runtime.tsx';
 import { Keys } from '../../core/src/v2/ui.tsx';
-import { parseMarkdownTable } from '../../knowledge/src/table.ts';
-import { branchOf, collapsedFromPull, focusTree, fromPull, index, layout, neighbour, plain, refsTree, reorderTarget, rootLabel, search, toMarkdown, toOpml, visible, within } from './model.ts';
+import { branchOf, collapsedFromPull, focusTree, fromPull, index, layout, neighbour, plain, refsTree, reorderTarget, rootLabel, search, tableIn, toMarkdown, toOpml, topmost, visible, within } from './model.ts';
 import type { Direction, Layout, MapNode, Size } from './model.ts';
 import { downloadPng, downloadText, toSvg } from './export.ts';
 
@@ -22,16 +21,18 @@ function NodeLabel({ ctx, text, onSize }: { ctx: Ctx; text: string; onSize(s: Si
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current!; el.innerHTML = '';
-    const table = parseMarkdownTable(text);
+    const rendered: HTMLElement[] = [];
+    const render = (target: HTMLElement, string: string) => { ctx.api.ui.components.renderString({ el: target, string }); rendered.push(target); };
+    const table = tableIn(text);
     if (table) {
       // (seen in Roam) a Markdown table showed as raw pipes inside its node.
-      if (table.before.trim()) { const d = document.createElement('div'); ctx.api.ui.components.renderString({ el: d, string: table.before.trim() }); el.append(d); }
+      if (table.before.trim()) { const d = document.createElement('div'); render(d, table.before.trim()); el.append(d); }
       const t = document.createElement('table'); t.className = 'rmm-table';
-      table.cells.forEach((row, r) => { const tr = document.createElement('tr'); row.forEach(cell => { const td = document.createElement(r ? 'td' : 'th'); ctx.api.ui.components.renderString({ el: td, string: cell }); tr.append(td); }); t.append(tr); });
+      table.cells.forEach((row, r) => { const tr = document.createElement('tr'); row.forEach(cell => { const td = document.createElement(r ? 'td' : 'th'); render(td, cell); tr.append(td); }); t.append(tr); });
       el.append(t);
-    } else if (text.trim()) ctx.api.ui.components.renderString({ el, string: text });
+    } else if (text.trim()) render(el, text);
     else el.textContent = ' ';
-    return () => { try { ctx.api.ui.components.unmountNode({ el }); } catch { /* not mounted */ } };
+    return () => { for (const target of rendered) { try { ctx.api.ui.components.unmountNode({ el: target }); } catch { /* not mounted */ } } };
   }, [text]);
   useLayoutEffect(() => {
     const el = ref.current!;
@@ -59,7 +60,10 @@ export function MindMap({ ctx, rootUid, full, onOpenFull, source = 'block' }: Mi
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<string[]>([]);
   const [clip, setClip] = useState<string[]>([]);
-  const [editing, setEditing] = useState<{ uid: string; draft: string; fresh: boolean } | null>(null);
+  const [editing, showEditing] = useState<{ uid: string; draft: string; fresh: boolean } | null>(null);
+  // The state of a handler is the one it was rendered with; the ref says at once that an edit has ended.
+  const edit = useRef(editing);
+  const setEditing = (next: typeof editing) => { edit.current = next; showEditing(next); };
   const [view, setView] = useState({ x: 16, y: 16, k: 1 });
   const [drag, setDrag] = useState<{ uids: string[]; x: number; y: number; over: string | null } | null>(null);
   const [find, setFind] = useState<{ q: string; i: number } | null>(null);
@@ -155,13 +159,14 @@ export function MindMap({ ctx, rootUid, full, onOpenFull, source = 'block' }: Mi
     select(uid); setEditing({ uid, draft: '', fresh: true });
   };
   const commit = async (cancel = false) => {
-    if (!editing) return;
-    const { uid, draft, fresh } = editing; setEditing(null); box.current?.focus();
+    // Focusing the canvas blurs the text box, which calls this again: end the edit first, so Escape stays a cancel.
+    if (!edit.current) return;
+    const { uid, draft, fresh } = edit.current; setEditing(null); box.current?.focus();
     if (cancel || !draft.trim()) { if (fresh) await api.data.block.delete({ block: { uid } }); return; }
     if (draft !== idx?.byUid.get(uid)?.text) await api.data.block.update({ block: { uid, string: draft } });
   };
   const remove = async (uids: string[]) => {
-    const real = uids.filter(u => tree && u !== tree.uid && !virtual(u) && idx!.byUid.has(u));
+    const real = tree ? topmost(tree, uids).filter(u => u !== tree.uid && !virtual(u) && idx!.byUid.has(u)) : [];
     if (!real.length || !placed) return;
     const after = idx!.parent.get(real[0]) ?? tree!.uid;
     const plainDelete = real.length === 1 && !idx!.byUid.get(real[0])!.children.length;
@@ -183,9 +188,10 @@ export function MindMap({ ctx, rootUid, full, onOpenFull, source = 'block' }: Mi
     for (const u of all) if (want.has(u) !== collapsed.has(u)) await api.data.block.update({ block: { uid: u, open: !want.has(u) } });
   };
   const moveAll = async (uids: string[], parent: string, order: number | 'last') => {
-    if (virtual(parent)) return;
+    // In the linked-references map, pages are only headings of the map: nothing can move into them.
+    if (virtual(parent) || !tree) return;
     let o = order;
-    for (const u of uids) { if (tree && (u === tree.uid || within(tree, u, parent) || virtual(u))) continue; await api.data.block.move({ location: { 'parent-uid': parent, order: o }, block: { uid: u } }); if (typeof o === 'number') o++; }
+    for (const u of topmost(tree, uids)) { if ( (u === tree.uid || within(tree, u, parent) || virtual(u))) continue; await api.data.block.move({ location: { 'parent-uid': parent, order: o }, block: { uid: u } }); if (typeof o === 'number') o++; }
   };
   const showOutline = async (onlyMap: boolean) => { await api.data.block.update({ block: { uid: rootUid, open: !onlyMap } }); };
 
@@ -198,9 +204,9 @@ export function MindMap({ ctx, rootUid, full, onOpenFull, source = 'block' }: Mi
     const k = e.key;
     if (mod && k.toLowerCase() === 'z') { e.preventDefault(); await (e.shiftKey ? api.data.redo() : api.data.undo()); return; }
     if (mod && k.toLowerCase() === 'f' || k === '/') { e.preventDefault(); setFind({ q: find?.q ?? '', i: 0 }); return; }
-    if (mod && k.toLowerCase() === 'x') { e.preventDefault(); setClip(selected.filter(u => u !== tree.uid && !virtual(u))); return; }
+    if (mod && k.toLowerCase() === 'x') { e.preventDefault(); setClip(topmost(tree, selected).filter(u => u !== tree.uid && !virtual(u))); return; }
     if (mod && k.toLowerCase() === 'v') { e.preventDefault(); if (clip.length) { await moveAll(clip, sel, 'last'); setClip([]); } return; }
-    if (e.altKey && (k === 'ArrowUp' || k === 'ArrowDown')) { e.preventDefault(); const tgt = reorderTarget(tree, sel, k === 'ArrowUp' ? -1 : 1); if (tgt && !virtual(sel)) await api.data.block.move({ location: { 'parent-uid': tgt.parent, order: tgt.order }, block: { uid: sel } }); return; }
+    if (e.altKey && (k === 'ArrowUp' || k === 'ArrowDown')) { e.preventDefault(); const tgt = reorderTarget(tree, sel, k === 'ArrowUp' ? -1 : 1); if (tgt) await moveAll([sel], tgt.parent, tgt.order); return; }
     if (k.startsWith('Arrow')) {
       e.preventDefault();
       const dirKey = direction === 'down' ? ({ ArrowUp: 'ArrowLeft', ArrowDown: 'ArrowRight', ArrowLeft: 'ArrowUp', ArrowRight: 'ArrowDown' } as Record<string, string>)[k] : k;
@@ -211,7 +217,7 @@ export function MindMap({ ctx, rootUid, full, onOpenFull, source = 'block' }: Mi
       return;
     }
     if (k === 'Enter') { e.preventDefault(); const par = idx!.parent.get(sel); if (par && sel !== shown.uid) await create(par, orderOf(sel) + 1); else await create(sel, idx!.byUid.get(sel)!.children.length); return; }
-    if (k === 'Tab' && e.shiftKey) { e.preventDefault(); const par = idx!.parent.get(sel); const grand = par ? idx!.parent.get(par) : null; if (grand && !virtual(sel)) await api.data.block.move({ location: { 'parent-uid': grand, order: orderOf(par!) + 1 }, block: { uid: sel } }); return; }
+    if (k === 'Tab' && e.shiftKey) { e.preventDefault(); const par = idx!.parent.get(sel); const grand = par ? idx!.parent.get(par) : null; if (grand) await moveAll([sel], grand, orderOf(par!) + 1); return; }
     if (k === 'Tab') { e.preventDefault(); await create(sel, idx!.byUid.get(sel)!.children.length); return; }
     if (k === 'F2') { e.preventDefault(); if (!virtual(sel)) setEditing({ uid: sel, draft: idx!.byUid.get(sel)!.text, fresh: false }); return; }
     if (k === ' ') { e.preventDefault(); if (idx!.byUid.get(sel)?.children.length) await toggle(sel); return; }
@@ -324,7 +330,7 @@ export function MindMap({ ctx, rootUid, full, onOpenFull, source = 'block' }: Mi
               {editing?.uid === n.uid
                 ? <textarea className={`${Classes.INPUT} rmm-edit`} autoFocus value={editing.draft} rows={Math.max(1, editing.draft.split('\n').length)}
                     onChange={e => setEditing({ ...editing, draft: e.target.value })} onBlur={() => void commit()} onPointerDown={e => e.stopPropagation()}
-                    onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void commit(); } if (e.key === 'Escape') { e.preventDefault(); void commit(true); } }} />
+                    onKeyDown={e => { e.stopPropagation(); if (e.nativeEvent.isComposing || e.keyCode === 229) return; /* the input method uses this key */ if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void commit(); } if (e.key === 'Escape') { e.preventDefault(); void commit(true); } }} />
                 : <NodeLabel ctx={ctx} text={isRoot && n.uid === tree.uid ? tree.text : rootLabel(n.text) || n.text} onSize={s => onSize(n.uid, s)} />}
               {kids > 0 && !isRoot && <button type="button" className={`rmm-fold rmm-fold-${vertical ? (placed!.nodes.get(real.children[0]?.uid ?? '')?.stacked ? 'bl' : 'b') : p.side === 1 ? 'r' : 'l'}`} onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); void toggle(n.uid); }} aria-label={collapsed.has(n.uid) ? t(`展开 ${kids} 个子节点`, `Expand ${kids} children`) : t('折叠', 'Collapse')}>{collapsed.has(n.uid) ? kids : '−'}</button>}
             </div>

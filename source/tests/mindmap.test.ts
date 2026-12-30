@@ -173,3 +173,18 @@ test('Markdown export drops component macros and continues soft line breaks unde
   assert.equal(toMarkdownDoc('P', [{ string: 'Research {{mindmap}}', heading: 2, children: [] }, { string: '{{[[TODO]]}} Ship\nscheduled:: [[December 2nd, 2026]]', children: [] }]),
     '# P\n\n### Research\n\n- [ ] Ship\n  scheduled:: December 2nd, 2026\n');
 });
+
+// Review of Depot PR #1607.
+test('moving or deleting a parent and its child together acts on the parent only', async () => {
+  const { topmost } = await import('../packages/mindmap/src/model.ts');
+  const n = (uid: string, ...children: any[]) => ({ uid, text: uid, children });
+  const tree = n('root', n('a', n('a1', n('a11')), n('a2')), n('b'));
+  assert.deepEqual(topmost(tree, ['a1', 'b', 'a', 'a11']), ['b', 'a']);
+  assert.deepEqual(topmost(tree, ['a11', 'a2']), ['a11', 'a2']);
+});
+
+test('a table with uneven rows is shown as text instead of breaking the map', async () => {
+  const { tableIn } = await import('../packages/mindmap/src/model.ts');
+  assert.equal(tableIn('| a | b |\n|---|---|\n| 1 |'), undefined);
+  assert.deepEqual(tableIn('| a | b |\n|---|---|\n| 1 | 2 |')?.cells, [['a', 'b'], ['1', '2']]);
+});

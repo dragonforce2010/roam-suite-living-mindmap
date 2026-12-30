@@ -1,3 +1,13 @@
+# 1.1.1
+
+- Fixed: Escape saved the edit instead of cancelling it, and Enter saved twice.
+- Fixed: moving or deleting a node together with one of its children flattened the branch.
+- In the linked-references map, nodes can no longer be moved to a place that does not exist in the outline.
+- A Markdown table with uneven rows shows as text instead of breaking the map and the export.
+- Enter that confirms Chinese or Japanese input no longer closes the edit.
+- Deleting a branch can be undone from the message or with ⌘Z / Ctrl+Z. Deleted text is no longer kept in the extension's settings.
+- PDF previews clean up what Roam rendered for them.
+
 # 1.1.0
 
 - Branch colours, depth typography, a toolbar that appears on hover (only Export and full screen stay pinned).

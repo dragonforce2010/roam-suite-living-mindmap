@@ -1,4 +1,6 @@
 // Living Mindmap: tree from Roam pulls, layout, keyboard navigation, moves and exports. Pure.
+import { parseMarkdownTable } from '../../knowledge/src/table.ts';
+import type { MarkdownTable } from '../../knowledge/src/table.ts';
 
 export interface MapNode { uid: string; text: string; children: MapNode[] }
 export interface Size { w: number; h: number }
@@ -275,3 +277,16 @@ export function toMarkdownDoc(title: string, nodes: readonly DocNode[]): string 
 const PAPER_MM = { A4: 297, Letter: 279.4 } as const;
 /** Rough page count for the preview: content height against the printable height (96 dpi). */
 export const pagesFor = (heightPx: number, paper: keyof typeof PAPER_MM, marginMm: number) => Math.max(1, Math.ceil(heightPx / (((PAPER_MM[paper] - 2 * marginMm) * 96) / 25.4)));
+
+/** The nodes whose ancestors are not in the list too: a branch moves and is deleted as a whole. */
+export function topmost(tree: MapNode, uids: readonly string[]): string[] {
+  const listed = new Set(uids), inner = new Set<string>();
+  const walk = (n: MapNode, below: boolean) => { if (below) inner.add(n.uid); n.children.forEach(c => walk(c, below || listed.has(n.uid))); };
+  walk(tree, false);
+  return uids.filter(u => !inner.has(u));
+}
+
+/** The Markdown table in a block; a table with uneven rows is shown as the text it is. */
+export function tableIn(text: string): MarkdownTable | undefined {
+  try { return parseMarkdownTable(text); } catch { return undefined; }
+}
