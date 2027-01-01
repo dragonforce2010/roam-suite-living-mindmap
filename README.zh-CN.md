@@ -1,14 +1,20 @@
 # Roam Suite：活的脑图与 PDF
 
-**住在页面里、直接编辑真实大纲的脑图；再加上带实时预览、可合订、文字可搜索的 PDF 导出。适用于 [Roam Research](https://roamresearch.com)。**
+**把任意大纲变成真正能编辑的脑图，就在页面里。拖动一个节点，真实的块也跟着移动。还能把页面存成文字可搜索的 PDF，全程在你的电脑上完成。**
 
-![活的脑图](docs/media/hero.webp)
+![Roam Suite：活的脑图与 PDF](https://raw.githubusercontent.com/dragonforce2010/roam-suite-living-mindmap/main/docs/media/market.gif)
+
+- 🧠 **输入 `/Mind map`，大纲就变成脑图。**
+- ✋ **拖、写、折叠。** 改的都是真实的块，Roam 的撤销照样能用。
+- 📄 **PDF 所见即所得。** 实时预览、真实文字，还能合订成带目录的一册。
+
+![活的脑图](https://raw.githubusercontent.com/dragonforce2010/roam-suite-living-mindmap/main/docs/media/hero.webp)
 
 **▶ 观看演示视频**（本扩展从 0:30 开始）：[https://youtu.be/adLNlHr05ag?t=30](https://youtu.be/adLNlHr05ag?t=30)
 
-[![Roam Suite 1.1 演示](docs/media/video-thumbnail.webp)](https://youtu.be/adLNlHr05ag?t=30)
+[![Roam Suite 1.1 演示](https://raw.githubusercontent.com/dragonforce2010/roam-suite-living-mindmap/main/docs/media/video-thumbnail.webp)](https://youtu.be/adLNlHr05ag?t=30)
 
-[English](README.md)
+[English](https://github.com/dragonforce2010/roam-suite-living-mindmap/blob/main/README.md)
 
 ## 和同类插件比
 
@@ -37,31 +43,31 @@
 
 ### 在脑图里编辑
 
-![在脑图里编辑](docs/media/edit.gif)
+![在脑图里编辑](https://raw.githubusercontent.com/dragonforce2010/roam-suite-living-mindmap/main/docs/media/edit.gif)
 
 单击选中节点（Roam 不会进入编辑状态）。**Tab** 新增子节点，**Enter** 新增同级，**F2** 或双击编辑，**空格** 折叠，**Delete** 删除（带子节点时先预览），**⌥↑ / ⌥↓** 调整顺序，**⇧Tab** 提升一级。把节点拖到另一个节点上就成为它的子节点（按住 **Alt** 则放在它后面）。按 **?** 查看全部快捷键。
 
 ### 聚焦与查找
 
-![聚焦与查找](docs/media/focus.gif)
+![聚焦与查找](https://raw.githubusercontent.com/dragonforce2010/roam-suite-living-mindmap/main/docs/media/focus.gif)
 
 选中一个分支按 **F**，只显示这一支，左上角有返回路径。按 **/** 输入文字，匹配的节点会高亮，**Enter** 跳到下一个。
 
 ### 布局
 
-![布局](docs/media/layouts.gif)
+![布局](https://raw.githubusercontent.com/dragonforce2010/roam-suite-living-mindmap/main/docs/media/layouts.gif)
 
 布局菜单可切换“向右”“两侧”“向下（组织结构图）”，并开关分支配色。**导出** 可存为 Markdown、OPML、SVG 或 PNG。
 
-<img src="docs/media/layouts.webp" alt="全屏的两侧布局" width="720">
+<img src="https://raw.githubusercontent.com/dragonforce2010/roam-suite-living-mindmap/main/docs/media/layouts.webp" alt="全屏的两侧布局" width="720">
 
 ### PDF、合订与其他格式
 
-![PDF 导出](docs/media/pdf.gif)
+![PDF 导出](https://raw.githubusercontent.com/dragonforce2010/roam-suite-living-mindmap/main/docs/media/pdf.gif)
 
 右键页面标题或圆点 → **导出 PDF…**。选择纸张、方向、页边距、字号、圆点、页码、被引用、折叠块、属性行，右侧预览实时更新。选“连同链接的页面”或“整个命名空间”即可合订，自动加封面和目录。**打印 / 另存为 PDF** 会打开系统打印窗口；**其他格式** 可存为 Markdown 或 HTML。
 
-<img src="docs/media/pdf-page.webp" alt="导出的 PDF 页面" width="420">
+<img src="https://raw.githubusercontent.com/dragonforce2010/roam-suite-living-mindmap/main/docs/media/pdf-page.webp" alt="导出的 PDF 页面" width="420">
 
 ## 它会写入什么
 

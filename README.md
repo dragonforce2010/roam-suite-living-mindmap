@@ -1,14 +1,20 @@
 # Roam Suite: Living Mindmap & PDF
 
-**A mind map that lives inside your page and edits your real outline — plus PDF export with a live preview, binders and real, searchable text. For [Roam Research](https://roamresearch.com).**
+**Turn any outline into a mind map you can actually edit, right inside the page. Drag a node and your real blocks move. Also saves pages as searchable PDFs, made on your computer.**
 
-![Living mind map](docs/media/hero.webp)
+![Roam Suite: Living Mindmap & PDF](https://raw.githubusercontent.com/dragonforce2010/roam-suite-living-mindmap/main/docs/media/market.gif)
+
+- 🧠 **Type `/Mind map`, and the outline becomes a map.**
+- ✋ **Drag, type, fold.** Every change is a change to your real blocks, and Roam's undo works.
+- 📄 **PDFs that look right.** Live preview, real text, or a whole binder with contents.
+
+![Living mind map](https://raw.githubusercontent.com/dragonforce2010/roam-suite-living-mindmap/main/docs/media/hero.webp)
 
 **▶ Watch the walkthrough** (this extension starts at 0:30): [https://youtu.be/adLNlHr05ag?t=30](https://youtu.be/adLNlHr05ag?t=30)
 
-[![Roam Suite 1.1 walkthrough](docs/media/video-thumbnail.webp)](https://youtu.be/adLNlHr05ag?t=30)
+[![Roam Suite 1.1 walkthrough](https://raw.githubusercontent.com/dragonforce2010/roam-suite-living-mindmap/main/docs/media/video-thumbnail.webp)](https://youtu.be/adLNlHr05ag?t=30)
 
-[简体中文说明](README.zh-CN.md)
+[简体中文说明](https://github.com/dragonforce2010/roam-suite-living-mindmap/blob/main/README.zh-CN.md)
 
 ## Why it is different
 
@@ -37,31 +43,31 @@
 
 ### Edit in the map
 
-![Editing in the map](docs/media/edit.gif)
+![Editing in the map](https://raw.githubusercontent.com/dragonforce2010/roam-suite-living-mindmap/main/docs/media/edit.gif)
 
 Click a node to select it (Roam stays out of edit mode). **Tab** adds a child, **Enter** a sibling, **F2** or a double-click edits, **Space** folds, **Delete** removes (with a preview when it has children), **⌥↑ / ⌥↓** reorders, **⇧Tab** moves up a level. Drag a node onto another to make it a child (hold **Alt** to drop it as the next sibling). **?** lists every shortcut.
 
 ### Focus and find
 
-![Focus and find](docs/media/focus.gif)
+![Focus and find](https://raw.githubusercontent.com/dragonforce2010/roam-suite-living-mindmap/main/docs/media/focus.gif)
 
 Select a branch and press **F**: only that branch is shown, with a breadcrumb back. Press **/** and type to highlight matches; **Enter** jumps to the next.
 
 ### Layouts
 
-![Layouts](docs/media/layouts.gif)
+![Layouts](https://raw.githubusercontent.com/dragonforce2010/roam-suite-living-mindmap/main/docs/media/layouts.gif)
 
 The layout menu switches between *To the right*, *Both sides* and *Top-down (org chart)*, and turns branch colours on or off. Export to Markdown, OPML, SVG or PNG from **Export**.
 
-<img src="docs/media/layouts.webp" alt="Both-sides layout in full screen" width="720">
+<img src="https://raw.githubusercontent.com/dragonforce2010/roam-suite-living-mindmap/main/docs/media/layouts.webp" alt="Both-sides layout in full screen" width="720">
 
 ### PDF, binders and other formats
 
-![PDF export](docs/media/pdf.gif)
+![PDF export](https://raw.githubusercontent.com/dragonforce2010/roam-suite-living-mindmap/main/docs/media/pdf.gif)
 
 Right-click a page title or bullet → **Export PDF…**. Pick paper, orientation, margins, font size, bullets, page numbers, linked references, collapsed blocks and attribute lines while the preview updates. Choose **With linked pages** or **Whole namespace** for a binder with a cover and contents. **Print / Save as PDF** opens the print dialog; **Other formats** saves Markdown or HTML.
 
-<img src="docs/media/pdf-page.webp" alt="A page of the exported PDF" width="420">
+<img src="https://raw.githubusercontent.com/dragonforce2010/roam-suite-living-mindmap/main/docs/media/pdf-page.webp" alt="A page of the exported PDF" width="420">
 
 ## What it writes
 
