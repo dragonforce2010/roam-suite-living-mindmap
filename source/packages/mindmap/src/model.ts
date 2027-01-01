@@ -19,8 +19,36 @@ export function fromPull(pull: any, rootText?: string): MapNode {
   return root;
 }
 
+const MACRO = /\{\{\s*(?:\[\[mindmap\]\]|mindmap)\s*(?::[^}]*)?\}\}/g;
 /** Removes `{{mindmap}}` from the host block's text for the root label. */
-export const rootLabel = (text: string) => text.replace(/\{\{\s*(?:\[\[mindmap\]\]|mindmap)\s*(?::[^}]*)?\}\}/g, '').trim();
+export const rootLabel = (text: string) => text.replace(MACRO, '').trim();
+
+/** An open editor: the block as it was when editing began, and how the draft becomes its new text. */
+export interface Edit { uid: string; before: string; start: string; draft: string; wrap: [string, string] }
+/**
+ * On the root the macro is not shown, so it is put back around the draft. With text on both sides
+ * of it the whole block is edited as it is, like any other node.
+ */
+export function startEdit(uid: string, before: string, root = false): Edit {
+  const whole: Edit = { uid, before, start: before, draft: before, wrap: ['', ''] };
+  const [macro, ...more] = root ? before.matchAll(MACRO) : [];
+  if (!macro || more.length) return whole;
+  const head = before.slice(0, macro.index), tail = before.slice(macro.index! + macro[0].length);
+  if (!tail.trim()) { const start = head.trimEnd(); return { ...whole, start, draft: start, wrap: ['', start ? before.slice(start.length) : ` ${macro[0]}`] }; }
+  if (!head.trim()) { const start = tail.trimStart(); return { ...whole, start, draft: start, wrap: [before.slice(0, before.length - start.length), ''] }; }
+  return whole;
+}
+/** What to do when the editor closes; `live` is the block's text now, undefined when it is gone. */
+export function finishEdit(e: Edit, live: string | undefined): { write?: string; conflict?: string } {
+  if (e.draft === e.start || !e.draft.trim()) return {};
+  const text = e.wrap[0] + e.draft + e.wrap[1];
+  if (live === text) return {};
+  return live === e.before ? { write: text } : { conflict: text };
+}
+
+/** Positions for deleting several blocks one after another, so that undoing them in reverse restores the order. */
+export const deletionOrder = <T extends { parent: string; order: number }>(places: readonly T[]): T[] =>
+  places.map((p, i) => ({ ...p, order: p.order - places.slice(0, i).filter(q => q.parent === p.parent && q.order < p.order).length }));
 
 /** Nodes hidden by map-local collapse are omitted from layout but keep their data. */
 export function visible(node: MapNode, collapsed: ReadonlySet<string>): MapNode {

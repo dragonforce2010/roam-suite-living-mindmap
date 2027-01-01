@@ -1,3 +1,16 @@
+# 1.1.2
+
+- Fixed: editing the root node removed `{{mindmap}}`, and with it the map. The macro now stays where it was.
+- The root of a page map is no longer editable in the map. Rename the page from its title.
+- An edit never overwrites text that changed elsewhere in the meantime. A message offers your version, with a preview.
+- Keys typed in an embedded block or a code block inside a node stay there, and F2 needs a selected node.
+- Fixed: undoing a deletion in the linked-references map restored nothing, and undoing several branches could change their order.
+- Fixed: the PDF export failed for page titles with a backslash.
+- Markdown and OPML exports include folded branches. *Hide attribute lines* keeps the children of a hidden line.
+- The PDF preview and the printed page run in a sandbox without scripts.
+- The linked-references map reads a block again only when it changes.
+- Fixed: a node could stay blank after two quick changes.
+
 # 1.1.1
 
 - Fixed: Escape saved the edit instead of cancelling it, and Enter saved twice.

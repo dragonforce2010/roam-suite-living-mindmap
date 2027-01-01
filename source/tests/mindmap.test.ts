@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fromPull, layout, neighbour, plain, printable, rootLabel, toMarkdown, toOpml, visible, within } from '../packages/mindmap/src/model.ts';
+import { createWrites } from '../packages/core/src/v2/writes.ts';
+import type { ChangeRecord } from '../packages/core/src/v2/model.ts';
+import { fakeGraph } from './fixtures/fake-graph.ts';
+import { deletionOrder, finishEdit, fromPull, layout, neighbour, plain, printable, rootLabel, startEdit, toMarkdown, toOpml, visible, within } from '../packages/mindmap/src/model.ts';
 
 const pull = { ':block/uid': 'root00001', ':block/string': 'Plan {{mindmap}}', ':block/children': [
   { ':block/uid': 'b00000002', ':block/string': 'Design', ':block/order': 1, ':block/children': [{ ':block/uid': 'c00000001', ':block/string': 'Screens', ':block/order': 0 }] },
@@ -187,4 +190,44 @@ test('a table with uneven rows is shown as text instead of breaking the map', as
   const { tableIn } = await import('../packages/mindmap/src/model.ts');
   assert.equal(tableIn('| a | b |\n|---|---|\n| 1 |'), undefined);
   assert.deepEqual(tableIn('| a | b |\n|---|---|\n| 1 | 2 |')?.cells, [['a', 'b'], ['1', '2']]);
+});
+
+// Second review of Depot PR #1607.
+const edit = (before: string, root = false) => startEdit('b00000001', before, root);
+test('editing the root keeps {{mindmap}} where it was', () => {
+  const save = (text: string, draft: string) => { const e = edit(text, true); return finishEdit({ ...e, draft }, text); };
+  assert.equal(edit('Plan {{mindmap}}', true).draft, 'Plan');
+  assert.deepEqual(save('Plan {{mindmap}}', 'Plan B'), { write: 'Plan B {{mindmap}}' });
+  assert.deepEqual(save('{{[[mindmap]]}} Plan', 'Plan B'), { write: '{{[[mindmap]]}} Plan B' });
+  assert.deepEqual(save('{{mindmap}}', 'Plan'), { write: 'Plan {{mindmap}}' });
+  assert.deepEqual(save('Plan\n{{mindmap: wide}}', 'Plan B'), { write: 'Plan B\n{{mindmap: wide}}' });
+  // Text on both sides: there is no telling what goes where, so the whole block is edited as it is.
+  assert.equal(edit('Plan {{mindmap}} for May', true).draft, 'Plan {{mindmap}} for May');
+  assert.deepEqual(save('Plan {{mindmap}} for May', 'Plan {{mindmap}} for June'), { write: 'Plan {{mindmap}} for June' });
+  assert.deepEqual(save('Plan {{mindmap}}', 'Plan'), {});
+  // Elsewhere the macro is ordinary text of the node.
+  assert.equal(edit('Plan {{mindmap}}').draft, 'Plan {{mindmap}}');
+});
+
+test('an edit never overwrites text that changed while it was open', () => {
+  assert.deepEqual(finishEdit(edit('Beta'), 'Beta, edited elsewhere'), {}); // untouched: nothing to save
+  assert.deepEqual(finishEdit({ ...edit('Beta'), draft: 'Beta two' }, 'Beta'), { write: 'Beta two' });
+  assert.deepEqual(finishEdit({ ...edit('Beta'), draft: 'Beta two' }, 'Beta, edited elsewhere'), { conflict: 'Beta two' });
+  assert.deepEqual(finishEdit({ ...edit('Beta'), draft: 'Beta two' }, 'Beta two'), {}); // the same text by now
+  assert.deepEqual(finishEdit({ ...edit('Beta'), draft: 'Beta two' }, undefined), { conflict: 'Beta two' });
+  assert.deepEqual(finishEdit({ ...edit('Plan {{mindmap}}', true), draft: 'Plan B' }, 'Plan C {{mindmap}}'), { conflict: 'Plan B {{mindmap}}' });
+  assert.deepEqual(finishEdit({ ...edit('Beta'), draft: '  ' }, 'Beta'), {});
+});
+
+test('undoing the deletion of several branches puts them back in order', async () => {
+  for (const picked of [['B', 'C'], ['C', 'B'], ['A', 'C', 'D'], ['D', 'A', 'B'], ['A', 'B', 'C', 'D', 'E']]) {
+    const g = fakeGraph({ P: ['A', 'B', 'C', 'D', 'E'] }), parent = g.page('P')!.uid, before = g.dump();
+    let log: ChangeRecord[] = [];
+    const writes = createWrites({ api: g.api, read: () => log, save: async next => { log = next; } });
+    const places = picked.map(text => ({ uid: g.find(text), parent, order: 'ABCDE'.indexOf(text) }));
+    const record = await writes.apply('delete', deletionOrder(places).map(p => ({ kind: 'delete' as const, parent: p.parent, order: p.order, snapshot: writes.snapshot(p.uid)! })));
+    assert.equal(record.changes.length, picked.length);
+    assert.deepEqual(await writes.undo(record.id), { undone: picked.length, conflicts: 0 });
+    assert.equal(g.dump(), before, picked.join());
+  }
 });

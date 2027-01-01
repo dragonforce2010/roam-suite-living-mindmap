@@ -88,16 +88,18 @@ async function renderSection(ctx: Ctx, render: Render, host: HTMLElement, uid: s
   const title = pull[':node/title'] ?? root.string;
   const section = document.createElement('section'); section.id = `p-${uid}`;
   const h1 = document.createElement('h1'); h1.className = 'rmm-print-title'; h1.textContent = title; section.append(h1);
+  const childrenOf = (n: Tree) => (!o.respectCollapsed || n.open ? n.children : []);
+  // A hidden attribute line leaves its children, one level up.
+  const printed = (nodes: Tree[]): Tree[] => nodes.flatMap(n => (o.hideAttributes && attributeOnly(n.string) ? printed(childrenOf(n)) : [n]));
   const list = (nodes: Tree[]) => {
     const ul = document.createElement('ul');
-    for (const n of nodes) {
-      if (o.hideAttributes && attributeOnly(n.string)) continue;
+    for (const n of printed(nodes)) {
       const li = document.createElement('li');
       li.className = [n.heading ? `h${n.heading}` : '', tableIn(n.string) ? 'is-table' : ''].filter(Boolean).join(' ');
       const b = document.createElement('div'); b.className = 'rmm-b';
       renderBlock(render, b, n.string);
       li.append(b);
-      if (n.children.length && (!o.respectCollapsed || n.open)) li.append(list(n.children));
+      const kids = childrenOf(n); if (printed(kids).length) li.append(list(kids));
       ul.append(li);
     }
     return ul;
@@ -163,6 +165,8 @@ export async function buildPrintHtml(ctx: Ctx, uid: string | string[], o: PrintO
 export async function printToPdf(ctx: Ctx, uid: string | string[], o: PrintOptions) {
   const html = await buildPrintHtml(ctx, uid, o);
   const frame = document.createElement('iframe');
+  // No scripts in the printed page. `allow-modals` is what lets the browser open its print dialog.
+  frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
   document.body.append(frame);
   const doc = frame.contentDocument!; doc.open(); doc.write(html); doc.close();
@@ -191,7 +195,7 @@ export function binderSources(ctx: Ctx, uid: string): { linked: string[]; namesp
     const t = m[1]; if (builtin.has(t) || seen.has(t) || t === title || /^(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}(st|nd|rd|th), \d{4}$/.test(t)) continue; seen.add(t);
     const u = ctx.api.pull('[:block/uid]', [':node/title', t])?.[':block/uid']; if (u && linked.length < 60) linked.push(u);
   }
-  const ns: [string, string][] = ctx.api.q(`[:find ?t ?u :where [?p :node/title ?t] [(clojure.string/starts-with? ?t "${title.replace(/"/g, '\\"')}/")] [?p :block/uid ?u]]`);
+  const ns: [string, string][] = ctx.api.q('[:find ?t ?u :in $ ?prefix :where [?p :node/title ?t] [(clojure.string/starts-with? ?t ?prefix)] [?p :block/uid ?u]]', `${title}/`);
   return { linked: linked.length > 1 ? linked : [], namespace: ns.length ? [uid, ...ns.sort((a, b) => a[0].localeCompare(b[0])).map(([, u]) => u)] : [] };
 }
 
@@ -270,7 +274,7 @@ export function PrintDialog({ ctx, uid, title, onClose }: { ctx: Ctx; uid: strin
           </div>
         </div>
         <div className="rmm-pdf-preview">
-          {preview ? <iframe ref={frame} title={t('打印预览', 'Print preview')} srcDoc={preview} onLoad={onPreviewLoad} /> : <div className="rmm-pdf-loading"><Icon icon="document" iconSize={28} /><span>{t('正在排版预览…', 'Typesetting the preview…')}</span></div>}
+          {preview ? <iframe ref={frame} sandbox="allow-same-origin" title={t('打印预览', 'Print preview')} srcDoc={preview} onLoad={onPreviewLoad} /> : <div className="rmm-pdf-loading"><Icon icon="document" iconSize={28} /><span>{t('正在排版预览…', 'Typesetting the preview…')}</span></div>}
           {pages !== null && <span className="rmm-pdf-pages">{t(`约 ${pages} 页`, `About ${pages} ${pages === 1 ? 'page' : 'pages'}`)}</span>}
         </div>
       </div>

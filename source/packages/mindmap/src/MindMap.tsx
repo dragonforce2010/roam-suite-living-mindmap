@@ -3,11 +3,15 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Button, Classes, Icon, Menu, MenuDivider, MenuItem, Popover, Position, Tooltip } from '@blueprintjs/core';
 import type { Ctx } from '../../core/src/v2/runtime.tsx';
 import { Keys } from '../../core/src/v2/ui.tsx';
-import { branchOf, collapsedFromPull, focusTree, fromPull, index, layout, neighbour, plain, refsTree, reorderTarget, rootLabel, search, tableIn, toMarkdown, toOpml, topmost, visible, within } from './model.ts';
-import type { Direction, Layout, MapNode, Size } from './model.ts';
+import { liveString } from '../../core/src/v2/writes.ts';
+import { branchOf, collapsedFromPull, deletionOrder, finishEdit, focusTree, fromPull, index, layout, neighbour, plain, refsTree, reorderTarget, rootLabel, search, startEdit, tableIn, toMarkdown, toOpml, topmost, visible, within } from './model.ts';
+import type { Direction, Edit, Layout, MapNode, Size } from './model.ts';
 import { downloadPng, downloadText, toSvg } from './export.ts';
 
 const PULL = '[:block/uid :block/string :node/title :block/order :block/open {:block/children ...}]';
+/** Roam's own editors inside a node: an embedded block, a code block. Their keys are not the map's. */
+const EDITABLE = 'input, textarea, select, [contenteditable="true"], .cm-editor, .CodeMirror';
+const REFS = '[{:block/_refs [:block/uid {:block/page [:block/uid :node/title]}]}]';
 const BPMenuItem = MenuItem as unknown as React.ComponentType<any>;
 const BPPopover = Popover as unknown as React.ComponentType<any>;
 const BPTooltip = Tooltip as unknown as React.ComponentType<any>;
@@ -30,7 +34,10 @@ function NodeLabel({ ctx, text, onSize }: { ctx: Ctx; text: string; onSize(s: Si
       const t = document.createElement('table'); t.className = 'rmm-table';
       table.cells.forEach((row, r) => { const tr = document.createElement('tr'); row.forEach(cell => { const td = document.createElement(r ? 'td' : 'th'); render(td, cell); tr.append(td); }); t.append(tr); });
       el.append(t);
-    } else if (text.trim()) render(el, text);
+    } else if (text.trim()) {
+      // (seen in Roam) two changes in a row left the node blank: each rendering gets an element of its own.
+      const d = document.createElement('div'); el.append(d); render(d, text);
+    }
     else el.textContent = ' ';
     return () => { for (const target of rendered) { try { ctx.api.ui.components.unmountNode({ el: target }); } catch { /* not mounted */ } } };
   }, [text]);
@@ -52,6 +59,7 @@ export function MindMap({ ctx, rootUid, full, onOpenFull, source = 'block' }: Mi
   const virtual = (uid: string) => uid.includes(':');
   const [tree, setTree] = useState<MapNode | null>(null);
   const [rootOpen, setRootOpen] = useState(true);
+  const [rootIsPage, setRootIsPage] = useState(false);
   const [sizes, setSizes] = useState<Record<string, Size>>({});
   const prefKey = `map-${rootUid}`;
   const prefs = ctx.settings.get<{ direction: Direction; colors?: boolean }>(prefKey, { direction: 'right', colors: true });
@@ -60,7 +68,7 @@ export function MindMap({ ctx, rootUid, full, onOpenFull, source = 'block' }: Mi
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<string[]>([]);
   const [clip, setClip] = useState<string[]>([]);
-  const [editing, showEditing] = useState<{ uid: string; draft: string; fresh: boolean } | null>(null);
+  const [editing, showEditing] = useState<(Edit & { fresh: boolean }) | null>(null);
   // The state of a handler is the one it was rendered with; the ref says at once that an edit has ended.
   const edit = useRef(editing);
   const setEditing = (next: typeof editing) => { edit.current = next; showEditing(next); };
@@ -73,30 +81,50 @@ export function MindMap({ ctx, rootUid, full, onOpenFull, source = 'block' }: Mi
   const primary = selected[selected.length - 1] ?? null;
 
   const reload = useCallback(() => {
-    if (source === 'refs') {
-      const title = api.pull('[:node/title]', [':block/uid', rootUid])?.[':node/title'] ?? '';
-      // (seen in Roam) a pull inside q returns un-namespaced keys; pull each block instead.
-      const rows: [string, string, string][] = api.q(`[:find ?pt ?pu ?bu :where [?p :block/uid "${rootUid}"] [?b :block/refs ?p] [?b :block/uid ?bu] [?b :block/page ?pg] [?pg :node/title ?pt] [?pg :block/uid ?pu]]`);
-      const next = refsTree(title, rows.map(([page, pageUid, bu]) => ({ page, pageUid, block: api.pull(PULL, [':block/uid', bu]) })).filter(r => r.block));
-      setTree(prev => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
-      return;
-    }
     const p = api.pull(PULL, [':block/uid', rootUid]);
     if (!p) { setTree(null); return; }
     const root = fromPull(p);
     root.text = p[':node/title'] ?? rootLabel(root.text);
-    setTree(root); setCollapsed(collapsedFromPull(p)); setRootOpen(p[':block/open'] !== false);
-  }, [rootUid, source]);
+    setTree(root); setCollapsed(collapsedFromPull(p)); setRootOpen(p[':block/open'] !== false); setRootIsPage(p[':node/title'] !== undefined);
+  }, [rootUid]);
   useEffect(() => {
+    if (source === 'refs') return watchRefs();
     reload();
-    // (seen in Roam) a pull watch on reverse references crashed the whole app; linked references poll instead.
-    if (source === 'refs') { const timer = window.setInterval(reload, 2500); return () => clearInterval(timer); }
     let timer = 0;
     const cb = () => { clearTimeout(timer); timer = window.setTimeout(reload, 120); };
     const eid = `[:block/uid "${rootUid}"]`;
     api.data.addPullWatch(PULL, eid, cb);
     return () => { clearTimeout(timer); api.data.removePullWatch(PULL, eid, cb); };
   }, [rootUid, source]);
+  /**
+   * (seen in Roam) a pull watch on reverse references crashed the whole app. So each referencing block
+   * is watched on its own and read again only when it changes; the timer just looks which blocks there are.
+   */
+  const watchRefs = () => {
+    const blocks = new Map<string, { page: string; pageUid: string; block: any; off(): void }>();
+    let seen = '', timer = 0;
+    const show = () => setTree(refsTree(api.pull('[:node/title]', [':block/uid', rootUid])?.[':node/title'] ?? '', [...blocks.values()].filter(b => b.block)));
+    const later = () => { clearTimeout(timer); timer = window.setTimeout(show, 120); };
+    const look = () => {
+      const refs: any[] = (api.pull(REFS, [':block/uid', rootUid])?.[':block/_refs'] ?? []).filter((b: any) => b[':block/page']);
+      const key = JSON.stringify(refs.map(b => [b[':block/uid'], b[':block/page'][':node/title']]).sort());
+      if (key === seen) return; seen = key;
+      const now = new Set(refs.map(b => b[':block/uid']));
+      for (const [uid, b] of blocks) if (!now.has(uid)) { b.off(); blocks.delete(uid); }
+      for (const ref of refs) {
+        const uid: string = ref[':block/uid'], where = { page: ref[':block/page'][':node/title'] ?? '', pageUid: ref[':block/page'][':block/uid'] };
+        const known = blocks.get(uid); if (known) { Object.assign(known, where); continue; }
+        const eid = `[:block/uid "${uid}"]`, read = () => api.pull(PULL, [':block/uid', uid]);
+        const changed = () => { const b = blocks.get(uid); if (b) { b.block = read(); later(); } };
+        api.data.addPullWatch(PULL, eid, changed);
+        blocks.set(uid, { ...where, block: read(), off: () => api.data.removePullWatch(PULL, eid, changed) });
+      }
+      show();
+    };
+    look();
+    const poll = window.setInterval(() => { if (!document.hidden) look(); }, 2500);
+    return () => { clearInterval(poll); clearTimeout(timer); for (const b of blocks.values()) b.off(); };
+  };
   const savePrefs = (next: { direction?: Direction; colors?: boolean }) => void ctx.settings.set(prefKey, { direction, colors, ...next });
 
   const focused = useMemo(() => (tree && focus ? focusTree(tree, focus) : null), [tree, focus]);
@@ -156,14 +184,31 @@ export function MindMap({ ctx, rootUid, full, onOpenFull, source = 'block' }: Mi
     const uid = api.util.generateUID();
     await api.data.block.create({ location: { 'parent-uid': parent, order }, block: { uid, string: '' } });
     if (collapsed.has(parent)) await api.data.block.update({ block: { uid: parent, open: true } });
-    select(uid); setEditing({ uid, draft: '', fresh: true });
+    select(uid); setEditing({ ...startEdit(uid, ''), fresh: true });
   };
   const commit = async (cancel = false) => {
     // Focusing the canvas blurs the text box, which calls this again: end the edit first, so Escape stays a cancel.
     if (!edit.current) return;
-    const { uid, draft, fresh } = edit.current; setEditing(null); box.current?.focus();
-    if (cancel || !draft.trim()) { if (fresh) await api.data.block.delete({ block: { uid } }); return; }
-    if (draft !== idx?.byUid.get(uid)?.text) await api.data.block.update({ block: { uid, string: draft } });
+    const ended = edit.current, { uid, draft, fresh } = ended; setEditing(null); box.current?.focus();
+    const live = liveString(api, uid) ?? (fresh ? '' : undefined);
+    if (cancel || !draft.trim()) {
+      // A new node that stayed empty goes again, unless something was written to it elsewhere.
+      if (fresh && !live && !api.pull('[{:block/children [:block/uid]}]', [':block/uid', uid])?.[':block/children']?.length) await api.data.block.delete({ block: { uid } });
+      return;
+    }
+    const { write, conflict } = finishEdit(ended, live);
+    if (write !== undefined) await api.data.block.update({ block: { uid, string: write } });
+    if (conflict === undefined) return;
+    if (live === undefined) { ctx.toast(t('这个块已经不在了，你的修改没有保存。', 'This block no longer exists, so your edit was not saved.'), 'warning'); return; }
+    ctx.toast(t('编辑期间这个块在别处有改动，所以没有覆盖它。', 'This block changed elsewhere while you were editing, so it was not overwritten.'), 'warning', {
+      text: t('用我的版本…', 'Use my version…'), icon: 'edit',
+      onClick: () => { const now = liveString(api, uid); if (now !== undefined) void ctx.writes.review(t('改为我编辑的内容', 'Replace with my edit'), now === conflict ? [] : [{ kind: 'update', uid, before: now, after: conflict }]).catch(e => ctx.toast(String(e instanceof Error ? e.message : e), 'danger')); },
+    }, 20000);
+  };
+  const beginEdit = (uid: string) => {
+    if (virtual(uid) || !tree) return;
+    if (uid === tree.uid && rootIsPage) { ctx.toast(t('页面标题请在页面上修改。', 'Rename the page from its title.')); return; }
+    const live = liveString(api, uid); if (live !== undefined) setEditing({ ...startEdit(uid, live, uid === tree.uid), fresh: false });
   };
   const remove = async (uids: string[]) => {
     const real = tree ? topmost(tree, uids).filter(u => u !== tree.uid && !virtual(u) && idx!.byUid.has(u)) : [];
@@ -171,7 +216,9 @@ export function MindMap({ ctx, rootUid, full, onOpenFull, source = 'block' }: Mi
     const after = idx!.parent.get(real[0]) ?? tree!.uid;
     const plainDelete = real.length === 1 && !idx!.byUid.get(real[0])!.children.length;
     if (plainDelete) { await api.data.block.delete({ block: { uid: real[0] } }); select(after); return; }
-    const changes = real.map(u => ({ kind: 'delete' as const, parent: idx!.parent.get(u)!, order: orderOf(u), snapshot: ctx.writes.snapshot(u)! })).filter(c => c.snapshot);
+    // Where the blocks are in the outline: in the linked-references map, a page heading is not their real parent.
+    const places = real.flatMap(u => { const p = api.pull('[:block/order {:block/_children [:block/uid]}]', [':block/uid', u]), parent = p?.[':block/_children']?.[0]?.[':block/uid']; return parent ? [{ uid: u, parent: parent as string, order: (p[':block/order'] ?? 0) as number }] : []; });
+    const changes = deletionOrder(places).map(({ uid, parent, order }) => ({ kind: 'delete' as const, parent, order, snapshot: ctx.writes.snapshot(uid)! })).filter(c => c.snapshot);
     if (await ctx.writes.review(real.length > 1 ? t(`删除 ${real.length} 个分支`, `Delete ${real.length} branches`) : t('删除分支', 'Delete branch'), changes)) select(after);
   };
   const toggle = async (uid: string) => {
@@ -197,7 +244,7 @@ export function MindMap({ ctx, rootUid, full, onOpenFull, source = 'block' }: Mi
 
   const onKey = async (e: React.KeyboardEvent) => {
     if (editing || !tree || !placed || !shown) return;
-    if ((e.target as HTMLElement).closest('input')) return;
+    if ((e.target as HTMLElement).closest(EDITABLE)) return;
     e.stopPropagation();
     const sel = primary ?? shown.uid;
     const mod = e.metaKey || e.ctrlKey;
@@ -219,7 +266,7 @@ export function MindMap({ ctx, rootUid, full, onOpenFull, source = 'block' }: Mi
     if (k === 'Enter') { e.preventDefault(); const par = idx!.parent.get(sel); if (par && sel !== shown.uid) await create(par, orderOf(sel) + 1); else await create(sel, idx!.byUid.get(sel)!.children.length); return; }
     if (k === 'Tab' && e.shiftKey) { e.preventDefault(); const par = idx!.parent.get(sel); const grand = par ? idx!.parent.get(par) : null; if (grand) await moveAll([sel], grand, orderOf(par!) + 1); return; }
     if (k === 'Tab') { e.preventDefault(); await create(sel, idx!.byUid.get(sel)!.children.length); return; }
-    if (k === 'F2') { e.preventDefault(); if (!virtual(sel)) setEditing({ uid: sel, draft: idx!.byUid.get(sel)!.text, fresh: false }); return; }
+    if (k === 'F2') { e.preventDefault(); if (primary) beginEdit(primary); return; }
     if (k === ' ') { e.preventDefault(); if (idx!.byUid.get(sel)?.children.length) await toggle(sel); return; }
     if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); await remove(selected.length ? selected : [sel]); return; }
     if (k.toLowerCase() === 'f' && !mod) { e.preventDefault(); setFocus(focus === sel || sel === tree.uid ? null : sel); setAutoFit(true); return; }
@@ -231,7 +278,7 @@ export function MindMap({ ctx, rootUid, full, onOpenFull, source = 'block' }: Mi
   // Pointer: drag nodes onto another to reparent (Alt: as next sibling); drag the background to pan.
   const onPointerDown = (e: React.PointerEvent, uid?: string) => {
     if (e.button !== 0 || editing) return;
-    if ((e.target as HTMLElement).closest('a, .rm-page-ref, input, button')) return;
+    if ((e.target as HTMLElement).closest(`a, .rm-page-ref, button, ${EDITABLE}`)) return;
     e.stopPropagation();
     const start = { x: e.clientX, y: e.clientY, view };
     const moving = uid && selected.includes(uid) ? selected : uid ? [uid] : [];
@@ -273,8 +320,8 @@ export function MindMap({ ctx, rootUid, full, onOpenFull, source = 'block' }: Mi
   const hue = (uid: string) => { const b = branches.get(uid) ?? -1; return b < 0 || !colors ? undefined : BRANCH[b % BRANCH.length]; };
   const exportMenu = (
     <BPMenu>
-      <BPMenuItem icon="clipboard" text={t('复制为 Markdown', 'Copy as Markdown')} onClick={() => { void navigator.clipboard.writeText(toMarkdown(shown)); ctx.toast(t('已复制。', 'Copied.'), 'success'); }} />
-      <BPMenuItem icon="document" text="OPML (.opml)" onClick={() => downloadText(`${exportName}.opml`, toOpml(shown), 'text/x-opml')} />
+      <BPMenuItem icon="clipboard" text={t('复制为 Markdown', 'Copy as Markdown')} onClick={() => { void navigator.clipboard.writeText(toMarkdown(shownRoot!)); ctx.toast(t('已复制。', 'Copied.'), 'success'); }} />
+      <BPMenuItem icon="document" text="OPML (.opml)" onClick={() => downloadText(`${exportName}.opml`, toOpml(shownRoot!), 'text/x-opml')} />
       <BPMenuItem icon="media" text="SVG" onClick={() => placed && downloadText(`${exportName}.svg`, toSvg(shown, placed, exportColors), 'image/svg+xml')} />
       <BPMenuItem icon="media" text="PNG" onClick={() => placed && void downloadPng(`${exportName}.png`, toSvg(shown, placed, exportColors))} />
     </BPMenu>
@@ -326,7 +373,7 @@ export function MindMap({ ctx, rootUid, full, onOpenFull, source = 'block' }: Mi
           return (
             <div key={n.uid} data-uid={n.uid} className={cls} style={{ left: p.x, top: p.y, ...(hue(n.uid) ? { ['--b' as any]: hue(n.uid) } : {}) }}
               onPointerDown={e => onPointerDown(e, n.uid)}
-              onDoubleClick={e => { e.stopPropagation(); if (!virtual(n.uid) && (!isRoot || !real.text.includes('{{'))) setEditing({ uid: n.uid, draft: real.text, fresh: false }); }}>
+              onDoubleClick={e => { e.stopPropagation(); if (!(e.target as HTMLElement).closest(EDITABLE)) beginEdit(n.uid); }}>
               {editing?.uid === n.uid
                 ? <textarea className={`${Classes.INPUT} rmm-edit`} autoFocus value={editing.draft} rows={Math.max(1, editing.draft.split('\n').length)}
                     onChange={e => setEditing({ ...editing, draft: e.target.value })} onBlur={() => void commit()} onPointerDown={e => e.stopPropagation()}
